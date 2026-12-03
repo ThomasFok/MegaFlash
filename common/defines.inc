@@ -7,6 +7,11 @@
 SLOT = 4
 .endif
 
+;Default to FALSE
+.ifndef NOIOACCESS
+NOIOACCESS = 0
+.endif
+
 
 ;
 ;Peripheral Registers
