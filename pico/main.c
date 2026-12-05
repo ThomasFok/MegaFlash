@@ -20,6 +20,10 @@
 #include "ipc.h"
 #include "network.h"
 #include "tftpstate.h"
+#include "uthernet2.h"
+#include "uthernet2_net.h"
+#include "u2_monitor.h"
+#include "u2_busaudit.h"
 
 static inline void InitActLed() {
   gpio_init(ACT_LED_PIN);
@@ -37,6 +41,7 @@ void gpio_intr_callback(uint gpio, uint32_t events){
     if (IsUDPTaskRunning() && !IsNTPTaskRunning()) {
       UDPTask_RequestAbortIfRunning(); 
     }
+    U2_Net_RequestReset();
     
     //Abort Erase Flash Disk
     //Read the note at AbortEraseFlashDisk() for more info
@@ -75,6 +80,24 @@ void __no_inline_not_in_flash_func(core1Main)() {
 //cmdhandler.c can set updateNTPNow to true
 volatile bool updateNTPNow = false;
 
+static void PicoW_DispatchIpc(uint32_t param) {
+  struct IpcMsg* msg = (struct IpcMsg*)param;
+  if (msg->command == IPCCMD_WIFITEST) {
+    TestWifi((TestResult_t*)msg->data);
+  } else if (msg->command == IPCCMD_TFTP) {
+    ExecuteTFTP(msg->data /*taskid*/);
+  }
+}
+
+static void PicoW_ServiceU2(void) {
+  U2_Net_Poll();
+  U2_MonPollFlush();
+  uint32_t param;
+  while (multicore_fifo_pop_timeout_us(0, &param))
+    PicoW_DispatchIpc(param);
+}
+
+
 //
 //Use Core 0 to run background task such as TFTP or NTP Time sync
 //
@@ -85,27 +108,24 @@ void core0Loop() {
   
   if (CheckPicoW()) {
     do {
+      /* Leave NTP alone while the Apple is using the Uthernet II window. */
+      bool ntpForced = updateNTPNow;
+      updateNTPNow = false;
+      while (!ntpForced && U2_BusActiveRecently(60u * 1000u)) {
+        PicoW_ServiceU2();
+        ntpForced = updateNTPNow;
+      }
+      updateNTPNow = false;
+      U2_MonPollFlush();
       int err = GetNetworkTime(); //Get current time from NTP Server
-      DEBUG_PRINTF("GetNTP err=%d (%d=NETERR_NONE)\n",err,NETERR_NONE);      
+      DEBUG_PRINTF("GetNTP err=%d (%d=NETERR_NONE)\n",err,NETERR_NONE);
       if (err==NETERR_NONE) nextUpdateTime = make_timeout_time_ms(NEXTUPDATE_SUCCESS);
       else nextUpdateTime = make_timeout_time_ms(NEXTUPDATE_FAILED);
-      updateNTPNow = false; //Reset updateNTPNow after GetNetworkTime() so that the update request is ignored if 
-                            //updateNTPNow is set to true during the execution of GetNetworkTime()      
 
-        //wait until nextUpdateTime or msg from other core
         do {
-          uint32_t param;
-          bool msgReceived = multicore_fifo_pop_timeout_us(50*1000,&param);
-          if (msgReceived) {
-            struct IpcMsg* msg=(struct IpcMsg*)param;
-            if (msg->command == IPCCMD_WIFITEST) {
-              TestWifi((TestResult_t*)msg->data);
-            } else if (msg->command == IPCCMD_TFTP) {
-              ExecuteTFTP(msg->data /*taskid*/);
-            }
-          }
-        }while (!time_reached(nextUpdateTime) && !updateNTPNow);
-      
+          PicoW_ServiceU2();
+        } while (!time_reached(nextUpdateTime) && !updateNTPNow);
+
     } while(1);
   } else {
     //Not running on PicoW
@@ -145,6 +165,8 @@ int main() {
   //Disable stdio_uart for Release Build
   stdio_set_driver_enabled(&stdio_uart, false);
 #endif
+
+  U2_Init();
 
   //Load userConfig and Wifi Settings from security registers
   LoadAllConfigs();  

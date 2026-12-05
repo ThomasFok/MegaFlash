@@ -48,7 +48,8 @@
 
 
 //RAM Disk Size in Bytes
-#define RAMDISK_SIZE (400*1024)   /* Free heap is 36k when size =400k */
+/* 256 KiB. 400 KiB left no room for the 32 KiB W5100 image and the MACRAW queue. */
+#define RAMDISK_SIZE (256*1024)
 
 //Slinky Size in Bytes
 #define SLINKY_SIZE (256*1024)
@@ -93,6 +94,10 @@ typedef enum {
 #define PARAMREG  1 /*$C0C1*/
 #define DATAREG   2 /*$C0C2*/
 #define IDREG     3 /*$C0C3*/
+
+/* Uthernet II window. $C0C0-$C0C3 stay MegaFlash. */
+#define U2_C0X_OFFSET 4 /*$C0C4*/
+#define U2_C0X_LAST   7 /*$C0C7*/
 
 
 
