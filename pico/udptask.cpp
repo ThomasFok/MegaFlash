@@ -5,6 +5,7 @@
 #include "udptask.h"
 #include "debug.h"
 #include "misc.h"
+#include "uthernet2_net.h"
 
 //Function Prototype
 void udp_recv_callback(void *arg, struct udp_pcb *pcb, struct pbuf *pub, const ip_addr_t *remote_addr, u16_t remot_port);
@@ -34,9 +35,9 @@ static int wifi_connect_timeout_ms(const char *ssid, const char *pw, uint32_t au
       if (time_reached(timeout)) {
           return PICO_ERROR_TIMEOUT;  //-2
       }
-      // Do polling
+      /* Keep the Uthernet II serviced. This loop can run for 15 seconds. */
       cyw43_arch_poll();
-      cyw43_arch_wait_for_work_until(timeout);
+      U2_Net_WaitForWork(timeout);
   }
   
   if (status == CYW43_LINK_UP) {
@@ -280,6 +281,7 @@ void CUDPTask::ConnectWifi(const char* ssid, const char* wpakey) {
       
       do {
         sleep_ms(1);
+        U2_Net_ServicePoll();
         if (CUDPTask::abortRequested) CUDPTask::Abort(this);
       }while(!time_reached(until));
     }

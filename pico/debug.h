@@ -6,6 +6,7 @@ extern "C" {
 #endif
 
 #include <stdio.h>
+#include <stdint.h>
 
 //Debug Log Levels
 #define LEVEL_NOLOG 5
