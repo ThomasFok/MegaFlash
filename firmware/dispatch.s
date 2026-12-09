@@ -185,7 +185,6 @@ slxeq3:         inc $c000,x     ;Restore LC setting
                 ;Finally, Get X return value
                 plx             ;Get X return value
                 jmp swrts       ;Switch Bank and return to the caller
-                                ;Don't use fswrts since LC setting is restored.
                 
 
                 
