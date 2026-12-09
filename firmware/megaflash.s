@@ -114,7 +114,7 @@
                 .export isonline,getdevstatus,getunitstatus,readblock,writeblock,coldstartinit,writeblocksizetovdh
                 .export getdsb,getdib
                 .export clockdriver,clockdriverimpl,loadcpanel
-                .export swjmp_ay
+                .export chkmegaflash,swjmp_ay
                 
                 ;.exportzp SPNUMDEV
                 .if DEBUG

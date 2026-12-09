@@ -34,9 +34,11 @@
 
                 ;From accel.s (IIC+ Only)
                 .ifdef IICP
-                .import showcpuspeedswrts,toggleshowcpuspeedswrts
+                .import showcpuspeed,toggleshowcpuspeedswrts
                 .endif
                 
+                ;From megaflash.s
+                .import chkmegaflash
 
                 ;
                 ;exports
@@ -151,8 +153,7 @@ mfexist         := $06                  ;=0 if megaflash exist
 
 bmstart:        
                 jsr appleii             ;Clear Screen and Show Apple IIc
-                jsr chkmegaflash
-                sta mfexist
+                                        ;when returning from control panel
                 
                 ;$00-$01 should point to the slot we are trying to boot.
                 ;Otherwise, Unidisk 3.5 does not boot from boot menu on IIc+
@@ -163,11 +164,16 @@ bmstart:
                 sta $01
 ;--------------
 ; Display the menu on screen by writing to screen memory directly
+; menumsg, chkmegaflash and showcpuspeed are in aux ROM bank
 ;
 again:    
+                sta rombank             ;switch to aux ROM bank
+                
+                jsr chkmegaflash        ;The routine is in aux bank         
+                sta mfexist                
+                
                 .ifdef IICP
-                sta rombank             ;the routine is in aux bank                
-                jsr showcpuspeedswrts   ;show CPU speed and return to main bank
+                jsr showcpuspeed        ;show CPU speed. The routine is in aux bank                
                 .endif
                 
                 ldx #0
@@ -186,7 +192,8 @@ nextmsg:        sta tmpptr+1    ;High Byte of addr
                 inc tmpptr      ;Move pointer to next position. No need to handle
                                 ;carry since we print on the same line only.
                 bra :-
-@exit:        
+                
+@exit:          sta rombank     ;restore to main ROM bank
 ;----
                 ;Wait for user input and display time
                 jsr getkey
@@ -241,7 +248,7 @@ notnumber:      ;handle A-Z keys
                 ;'C' key for control panel
 @next:          cmp #'C'|$80
                 beq cpanel
-                ;fall into unknown
+                ;fall-through to unknown
     
                 ;-------------
                 ;Unknown key is entered
@@ -265,7 +272,7 @@ boots4d2:       ;Boot from MegaFlash Drive 2 by simulating IN#4 cmd
                 bra boots4d1
                 
 bootromdisk:    jsr enableromdisk
-                ;fall into boots4d1 (Boot from MegaFlash Drive 1)
+                ;fall-through to boots4d1 (Boot from MegaFlash Drive 1)
                 
                 ;To boot from a slot, ($0) should point to the slot (e.g. $c600)
                 ;$00-$01 is initialized to $c600
@@ -303,7 +310,7 @@ cpanel:
                 
                 ;Setup DOS warmstart vector
                 ;to return to Boot Menu when the app finishes
-                stz $bf00       ;Dont return to ProDOS
+                stz $bf00       ;Don't return to ProDOS
                 lda #$4c        ;jmp opcode
                 sta $3d0
                 lda #.LOBYTE(bmstart)
@@ -365,15 +372,82 @@ bmjmptable:     .addr bootromdisk       ;key 2
                 .addr boots6d2          ;key 7 for IIc
 .endif
 
-;--------------------------
+
+                
+;********************************************************************
+;
+; 
+; MegaFlash routines for Boot Menu
+;
+;
+;********************************************************************
+
+;--------------------------------------------------------------------
+; Enable ROM Risk
+; Function: Tell MegaFlash to enable ROM Disk
+; For Boot Menu Only since ROM Disk is at unit number 1. The unit number of 
+; all disks are changed. So, it is expected that the computer to reboot.
+enableromdisk:
+                lda mfexist
+                bne rts0
+
+                lda #CMD_ENABLEROMDISK
+                ;Fall-through to execute
+
+;--------------------------------------------------------------------
+;Execute MegaFlash command
+;
+;Input: A = Command Code
+;
+;v=0 if no error, =1 if error
+;          
+execute:        sta cmdreg
+                ;Wait until operation complete
+@loop:          bit statusreg
+                bmi @loop
+rts0:           rts
+
+;--------------------------------------------------------------------
+; Display Time
+; Get a preformatted time string from MegaFlash
+; then display on screen by copying to screen memory
+;    
+displaytime:
+                lda mfexist
+                bne rts0
+
+                lda #CMD_GETTIMESTR
+                jsr execute
+         
+                ;Copy the result to screen memory
+                ldx #0
+:               lda paramreg
+                sta LINE24+32,x   ;x=32, y=23
+                inx
+                cpx #8
+                bne :-
+                rts
+
+
+                .assert (*-BMRUN) <=512, error, "Boot Menu >512 bytes"
+                
+                
+;********************************************************************
 ; Menu Message
+;
 ; The first two bytes are the screen memory address with high byte first.
-; Since screen memory is at $400-$7FF, the MSB of high byte is never set.
-; The text message is ASCII with MSB set. So, by checking the MSB, the
+; Since screen memory is at $400-$7FF, the MSB of high byte is never set. 
 ; start of next message can be detected.
 ;
 ; .dbyt marco defined 16-bit word with high byte first
 ;
+; The message is stored in ROM. The display routine reads the message
+; directly from ROM.
+;
+;********************************************************************  
+                ;switch to .reloc mode to set its physical address back to ROM
+                .reloc
+
                 htab = 10
  menumsg:
 .ifdef IICP     
@@ -443,74 +517,7 @@ bmjmptable:     .addr bootromdisk       ;key 2
 titlestr:       hascii TITLESTR
 TITLESTRLEN     = (*-titlestr)                
                 
-                .byte $00       ;End of Menu Message
-                
-
-;
-; 
-; MegaFlash routines for Boot Menu
-;
-;
-
-;--------------------------------------------------------------------
-;Check if MegaFlash exists
-;
-;a=0 if exist, =1 if not exist
-;
-chkmegaflash:   lda idreg
-                eor idreg       ;Acc = $ff if MegaFlash exists
-                inc a           ;Acc = $00 if MegaFlash exists 
-                rts
-
-;------------------------------------------------------------------------------
-; Enable ROM Risk
-; Function: Tell MegaFlash to enable ROM Disk
-; For Boot Menu Only since ROM Disk is at unit number 1. The unit number of 
-; all disks are changed. So, it is expected that the computer to reboot.
-enableromdisk:
-                lda mfexist
-                bne rts1
-
-                lda #CMD_ENABLEROMDISK
-                ;Fall-into execute
-
-;--------------------------------------------------------------------
-;Execute MegaFlash command
-; A, X and Y remain unchanged
-;
-;Input: A = Command Code
-;
-;v=0 if no error, =1 if error
-;          
-execute:        sta cmdreg
-                ;Wait until operation complete
-:               bit statusreg
-                bmi :- 
-                rts
-
-;--------------------------------------------------------------------
-; Display Time
-; Get a preformatted time string from MegaFlash
-; then display on screen by copying to screen memory
-;    
-displaytime:
-                lda mfexist
-                bne rts1
-                
-                lda #CMD_GETTIMESTR
-                jsr execute
-         
-                ;Copy the result to screen memory
-                ldx #0
-:               lda paramreg
-                sta LINE24+32,x   ;x=32, y=23
-                inx
-                cpx #8
-                bne :-
-rts1:           rts
-
-
-                .assert (*-BMRUN) <=512, error, "Boot Menu >512 bytes"
+                .byte $00       ;End of Menu Message                
                 
 ;********************************************************************
 ;
