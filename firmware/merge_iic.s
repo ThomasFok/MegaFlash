@@ -34,8 +34,8 @@
         .segment "B1_DC00"
         .incbin "b1_dc00.bin"
 				
-        .segment "B1_DF00"
-        .incbin "b1_df00.bin"
+        .segment "B1_FEC0"
+        .incbin "b1_fec0.bin"
 
         .segment "B1_DB63"
         .incbin "b1_db63.bin" 
@@ -54,9 +54,6 @@
 				
         .segment "B0_FAC8"	        ;BootMenu Entry
         .incbin "b0_fac8.bin"
-        
-        .segment "B1_FFC8"              ;fswrts Code
-        .incbin "b1_ffc8.bin"
         
         ;
         ;Applesoft
