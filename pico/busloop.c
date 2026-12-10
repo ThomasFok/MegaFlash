@@ -3,6 +3,9 @@
 #include "defines.h"
 #include "busloop.h"
 #include "cmdhandler.h"
+#include "hardware/pio.h"
+#include "uthernet2.h"
+#include "u2_busaudit.h"
 
 //--------------------------------------------------------------------
 //Accessing buffers from Apple IIc
@@ -108,6 +111,50 @@ void __no_inline_not_in_flash_func(BusLoop)() {
     //8-bit data from Apple + RnW Flag + 4-bit address from Apple
     const uint32_t busdata = GetAppleBusBlocking();
     const uint32_t addr = busdata & 0b1111;     //Lower nibble of Apple Address
+
+    /* $C0C4-$C0C7 are the W5100. One store publishes mode, address, and the
+     * next data byte. Falling through would rewrite every PIO chunk. */
+    if (addr >= U2_C0X_OFFSET && addr <= U2_C0X_LAST) {
+      uint8_t u2_read_byte;
+#if U2_BUS_AUDIT
+      u2_ba_cyc_t ba_c;
+      U2_BaBegin(&ba_c, u2_data_address);
+#endif
+      U2_HandleBusAccess(busdata, &u2_read_byte);
+#if U2_BUS_AUDIT
+      U2_BaHandlerDone(&ba_c);
+#endif
+      if (busdata & READFLAG) {
+        registers.r[addr] = u2_read_byte;
+      } else {
+        uint32_t data = (busdata >> 5) & 0xff;
+        if (addr <= 6)
+          registers.r[addr] = (uint8_t)data;
+      }
+      while (pio_interrupt_get(pio0, 0)) {
+        tight_loop_contents();
+      }
+      {
+        uint16_t adr = u2_data_address;
+        uint8_t data_byte = U2_PeekDataPort();
+        uint32_t chunk = (uint32_t)u2_mode_register
+                       | ((uint32_t)(uint8_t)(adr >> 8) << 8)
+                       | ((uint32_t)(uint8_t)adr << 16)
+                       | ((uint32_t)data_byte << 24);
+        registers.i32[1] = chunk;
+        UpdateMegaFlashRegisters(1, chunk);
+#if U2_BUS_AUDIT
+        U2_BaEnd(&ba_c, busdata, (busdata & READFLAG) ? u2_read_byte : (uint8_t)0, chunk, adr,
+                 u2_mode_register);
+#endif
+      }
+      continue;
+    }
+
+    if (addr == 8 && !(busdata & READFLAG)) {
+      U2_NoteStage((uint8_t)((busdata >> 5) & 0xffu));
+      continue;
+    }
 
     if (busdata & READFLAG) {
       //

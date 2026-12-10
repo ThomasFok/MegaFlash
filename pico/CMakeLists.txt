@@ -40,6 +40,10 @@ add_executable(${CMAKE_PROJECT_NAME}
     terminal.c
     slinky.c
     fpu.c
+    uthernet2.c
+    uthernet2_net.cpp
+    u2_monitor.c
+    u2_busaudit.c
     network.cpp
     udptask.cpp
     ntptask.cpp
@@ -50,6 +54,9 @@ add_executable(${CMAKE_PROJECT_NAME}
     tftpstate.c
     imagewriter.cpp
 )
+
+# The bus core's switch must not become a jump table in flash.
+set_source_files_properties(uthernet2.c PROPERTIES COMPILE_OPTIONS "-fno-jump-tables")
 
 #Use romdisk_debug.po as ROM Disk for Debug build
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
@@ -101,6 +108,37 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE OC_RP2350=1)
 
 #Allow setting CYW43 PIO clock divisor
 target_compile_definitions(cyw43_driver_picow INTERFACE CYW43_PIO_CLOCK_DIV_DYNAMIC=1)
+
+# Uthernet II trace. Off in a normal Release build.
+set(U2_IP65_CHECKPOINT "0" CACHE STRING "ip65 bisect: 0=off")
+set(U2_MON_LOG_BUS "0" CACHE STRING "1=one UART line per $C0C4-$C0C7 cycle")
+set(U2_IP65_TRACE_DATA "0" CACHE STRING "1=trace DATA reads after MODE=0x03")
+set(U2_ETH_HEADER_TRACE "0" CACHE STRING "1=UART hex dump of STA frames")
+set(U2_RX_AUDIT "0" CACHE STRING "1=RX delivery audit")
+set(U2_BUS_AUDIT "0" CACHE STRING "1=[ba] bus-pipeline audit on UART0")
+set(U2_BUS_AUDIT_BAUD "115200" CACHE STRING "UART baud for the audit stream")
+set(U2_MISSED_CMD_SALVAGE "1" CACHE STRING "1=keep missed-command salvage")
+set(U2_MACRAW_COMPAT_DROP_OLDEST "0" CACHE STRING "1=drop oldest MACRAW frame when the ring is full")
+target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
+  U2_ETH_HEADER_TRACE=${U2_ETH_HEADER_TRACE}
+  U2_RX_AUDIT=${U2_RX_AUDIT}
+  U2_BUS_AUDIT=${U2_BUS_AUDIT}
+  U2_BUS_AUDIT_BAUD=${U2_BUS_AUDIT_BAUD}
+  U2_MISSED_CMD_SALVAGE=${U2_MISSED_CMD_SALVAGE}
+  U2_MACRAW_COMPAT_DROP_OLDEST=${U2_MACRAW_COMPAT_DROP_OLDEST}
+)
+if(U2_BUS_AUDIT STREQUAL "1")
+  target_link_options(${CMAKE_PROJECT_NAME} PRIVATE -Wl,--wrap=abort -Wl,--wrap=panic)
+endif()
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+  target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
+    UTHERNET2_DEBUG=1
+    U2_ACTIVITY_MONITOR=1
+    U2_IP65_CHECKPOINT=${U2_IP65_CHECKPOINT}
+    U2_MON_LOG_BUS=${U2_MON_LOG_BUS}
+    U2_IP65_TRACE_DATA=${U2_IP65_TRACE_DATA}
+  )
+endif()
 
 #enable stdio 
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE PICO_STDIO_USB_CONNECT_WAIT_TIMEOUT_MS=3000)
