@@ -6,6 +6,7 @@
 #include "debug.h"
 #include "misc.h"
 #include "uthernet2_net.h"
+#include "wificonnection.h"
 
 //Function Prototype
 void udp_recv_callback(void *arg, struct udp_pcb *pcb, struct pbuf *pub, const ip_addr_t *remote_addr, u16_t remot_port);
@@ -14,6 +15,7 @@ void udp_recv_callback(void *arg, struct udp_pcb *pcb, struct pbuf *pub, const i
 // This function is modified from cyw43_arch_wifi_connect_timeout_ms()
 // The original function fails to report CYW43_LINK_NONET
 //
+//REMOVE
 static int wifi_connect_timeout_ms(const char *ssid, const char *pw, uint32_t auth, uint32_t timeout_ms) {
   const absolute_time_t timeout = make_timeout_time_ms(timeout_ms);
 
@@ -72,7 +74,7 @@ CUDPTask::CUDPTask() {
   completed = false;
   rxbuffer = new uint8_t[UDP_BUFFERSIZE];
   watchdogTimeout = TIMEOUT_NEVER;
-  hasInitedCyw43 = false;
+  hasInitedCyw43 = false; //REMOVE
 }
 
 ///////////////////////////////////////////////////////////////////
@@ -84,6 +86,7 @@ CUDPTask::~CUDPTask() {
   cyw43_arch_lwip_end();   
   delete[] rxbuffer;
   
+#if 0
   if (hasInitedCyw43) {
     //Disconnect WIFI
     TRACE_PRINTF("Disconnecting WIFI\n");
@@ -94,12 +97,15 @@ CUDPTask::~CUDPTask() {
     //deinit then re-init the library seems to fix the problem.
     cyw43_arch_deinit();    
   }
+#endif
 }
 
 ///////////////////////////////////////////////////////////////////
 // Init CYW43 
 //
+//REMOVE
 void CUDPTask::InitCyw43() {
+#if 0  //core0main() is responsible to init cyw43();
   if (!CheckPicoW()) throw CUDPTask::ERR_NOTPICOW;
   
   TRACE_PRINTF("InitCyw43()\n");
@@ -108,6 +114,7 @@ void CUDPTask::InitCyw43() {
   cyw43_arch_enable_sta_mode();
   
   cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN,1); //Turn on LED
+#endif
 }
 
 
@@ -121,9 +128,9 @@ void CUDPTask::Run(const char* ssid, const char* wpakey) {
   TRACE_PRINTF("CUDPTask::Run()\n");
 
   try {
-    InitCyw43();
+    //InitCyw43(); REMOVE
     ConnectWifi(ssid,wpakey);
-    wifiConnected = true;
+    this->wifiConnected = true;
     
     //Create udp_pcb
     pcb = udp_new();
@@ -227,6 +234,51 @@ void CUDPTask::Run(const char* ssid, const char* wpakey) {
 //   WIFI Connected (Function returned)
 //   Error (Exception thrown)
 void CUDPTask::ConnectWifi(const char* ssid, const char* wpakey) {
+  const enum WifiConnectionError err = WifiConnectionConnect(ssid, wpakey);
+  
+  //Translate error code from WifiConnectionConnect() to exception
+  switch (err) {
+    case ERR_NONE:              //Successful. WIFI is connected.
+      break;
+    case ERR_SSIDNOTSET:        //SSID string is empty
+      throw CUDPTask::ERR_SSIDNOTSET;
+      break;
+    case ERR_NONET:             //No matching SSID
+      throw CUDPTask::ERR_NONET;
+      break;
+    case ERR_BADAUTH:           //Authentication Problem
+      throw CUDPTask::ERR_BADAUTH;
+      break;
+    case ERR_NOIP:              //DHCP problem
+      throw CUDPTask::ERR_NOIP;
+      break;
+    case ERR_WIFINOTCONNECTED:  //Other Problems
+      throw CUDPTask::ERR_WIFINOTCONNECTED;
+      break;
+    case ERR_ABORTED:
+      //Abort during WIFI connection
+      CUDPTask::Abort(this);
+      break;
+    default:
+      //unknown error code
+      assert(0);
+            throw CUDPTask::ERR_WIFINOTCONNECTED;
+  }
+}
+
+/* For reference
+#define CYW43_LINK_DOWN         (0)     ///< link is down
+#define CYW43_LINK_JOIN         (1)     ///< Connected to wifi
+#define CYW43_LINK_NOIP         (2)     ///< Connected to wifi, but no IP address
+#define CYW43_LINK_UP           (3)     ///< Connect to wifi with an IP address
+#define CYW43_LINK_FAIL         (-1)    ///< Connection failed
+#define CYW43_LINK_NONET        (-2)    ///< No matching SSID found (could be out of range, or down)
+#define CYW43_LINK_BADAUTH      (-3)    ///< Authenticatation failure
+*/
+
+
+#if 0  //original  REMOVE
+void CUDPTask::ConnectWifi(const char* ssid, const char* wpakey) {
   int errorcode, link_status;
   uint32_t delay;
   int attempt=0;  
@@ -315,15 +367,12 @@ void CUDPTask::ConnectWifi(const char* ssid, const char* wpakey) {
   throw CUDPTask::ERR_WIFINOTCONNECTED;
 }
 
-/* For reference
-#define CYW43_LINK_DOWN         (0)     ///< link is down
-#define CYW43_LINK_JOIN         (1)     ///< Connected to wifi
-#define CYW43_LINK_NOIP         (2)     ///< Connected to wifi, but no IP address
-#define CYW43_LINK_UP           (3)     ///< Connect to wifi with an IP address
-#define CYW43_LINK_FAIL         (-1)    ///< Connection failed
-#define CYW43_LINK_NONET        (-2)    ///< No matching SSID found (could be out of range, or down)
-#define CYW43_LINK_BADAUTH      (-3)    ///< Authenticatation failure
-*/
+
+#endif
+
+
+
+
 
 ///////////////////////////////////////////////////////////////////
 //

@@ -5,6 +5,7 @@
 #include "pico/cyw43_arch.h"
 #include "debug.h"
 #include "ringqueue.h"
+#include "wificonnection.h"
 #include <memory>
 
 static constexpr uint32_t DEFAULT_DNSTIMEOUT = 5000;    //DNS timeout in msec
@@ -174,13 +175,25 @@ public:
   static CUDPTask* GetRunningObject() {return runningObject;}
   static bool IsRunning() {return CUDPTask::isRunning;}     //Is a CUDPTask running?
   static bool IsAbortRequested() {return CUDPTask::abortRequested;}
+  static void RequestAbort() {
+    INFO_PRINTF("CUDPTask Abort Requested\n");
+    CUDPTask::abortRequested = true;
+    WifiConnectionRequestAbort(); //See note below
+  }
   static void RequestAbortIfRunning() {
     if (!IsRunning()) return;
-    else {
-      INFO_PRINTF("Abort Requested\n");
-      abortRequested = true;
-    }
+    else CUDPTask::RequestAbort();
   }
+    
+  //////////////////////////////////////////////////////////////////////
+  //WifiConnectionConnect() originally is a member function of CUDPTask. 
+  //So,setting CUDPTask::abortRequested will abort the member function.
+  //But the function has become an individual function. A separate
+  //aborteRequested flag is needed to abort the function. The
+  //WifiConnectionRequestAbort() function set this flag. Then,
+  //WifiConnectionConnect() function aborts and return ERR_ABORTED to
+  //ConnectWifi() member function. Then, it calls CUDPTask::Abort()
+  //to stop the task.
     
     
   //////////////////////////////////////////////////////////////////////
@@ -194,10 +207,9 @@ public:
   //If timeout, return false.
   static bool AbortTimeout_ms(const uint32_t timeout_ms) {
     if (!IsRunning()) return true;
-    else {
-      INFO_PRINTF("Abort Requested\n");
-      abortRequested = true;
-    }      
+    else CUDPTask::RequestAbort();
+    
+    //Wait until the task is aborted (not running) or timeout
     absolute_time_t until = make_timeout_time_ms(timeout_ms);
     do {
       if (!IsRunning()) return true;

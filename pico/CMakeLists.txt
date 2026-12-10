@@ -40,10 +40,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     terminal.c
     slinky.c
     fpu.c
-    uthernet2.c
-    uthernet2_net.cpp
-    u2_monitor.c
-    u2_busaudit.c
+		wificonnection.c
     network.cpp
     udptask.cpp
     ntptask.cpp
@@ -53,6 +50,10 @@ add_executable(${CMAKE_PROJECT_NAME}
     tftptxtask.cpp
     tftpstate.c
     imagewriter.cpp
+		uthernet2.c
+    uthernet2_net.cpp
+    u2_monitor.c
+    u2_busaudit.c
 )
 
 # The bus core's switch must not become a jump table in flash.

@@ -7,6 +7,7 @@ extern "C" {
 
 #include "pico/cyw43_arch.h"
 
+
 //Definition of NetworkError_t
 #include "../common/defines.h"
 

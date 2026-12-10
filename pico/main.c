@@ -18,6 +18,7 @@
 #include "terminal.h"
 #include "slinky.h"
 #include "ipc.h"
+#include "wificonnection.h"
 #include "network.h"
 #include "tftpstate.h"
 #include "uthernet2.h"
@@ -105,6 +106,9 @@ void core0Loop() {
   const uint32_t NEXTUPDATE_SUCCESS = (24*60*60*1000);  //If last NTP update is successful, re-sync in 24hr
   const uint32_t NEXTUPDATE_FAILED  = (5*60*1000);      //If last NTP update failed, try again in 5 min
   absolute_time_t nextUpdateTime;
+  
+  //initialize CYW43
+  InitCyw43(CYW43_COUNTRY_WORLDWIDE);
   
   if (CheckPicoW()) {
     do {
