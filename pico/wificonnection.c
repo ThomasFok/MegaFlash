@@ -14,7 +14,7 @@
 //
 /////////////////////////////////////////////////////////////////////
 
-
+///////////////////////////////////////////////////////////
 //
 //Constants
 //
@@ -25,8 +25,9 @@ static const int WIFI_MAX_ATTEMPT = 3;
 static const uint32_t STATUS_MONITOR_INTERVAL_MS = 503;   //503 is a prime number
 
 //Interval of checking if a WIFI connection is dropped.
-static const absolute_time_t LINK_CHECK_INTERVAL_US = (3 * 1e6);
+static const absolute_time_t LINK_CHECK_INTERVAL_US = (3 * 1000000ull);
 
+///////////////////////////////////////////////////////////
 //
 //Global Variables
 //
@@ -37,6 +38,7 @@ static bool ledStatus = false; //cache the status of WIFI LED
 static atomic_bool abortRequested = false;
 static async_context_poll_t async_ctx;
 
+///////////////////////////////////////////////////////////
 //
 //Function Prototypes
 //
@@ -119,7 +121,7 @@ static void ReinitCyw43() {
 void InitWifiConnection(const uint32_t wifi_country) {
   #ifndef NDEBUG
   static bool onceOnly = false;
-  assert( onceOnly == false);
+  assert(onceOnly == false);
   onceOnly = true;
   #endif
   
@@ -197,8 +199,8 @@ static int wifi_connect_timeout_ms(const char *ssid, const char *pw, uint32_t au
       cyw43_arch_poll();
       
       /* Keep the Uthernet II serviced. This loop can run for 15 seconds. */
-      //replacement of cyw43_arch_wait_for_work_until()
-      //Call U2_Net_ServicePoll() and wait at most 2ms
+      //U2_Net_ServicePoll() is a replacement of cyw43_arch_wait_for_work_until()
+      //It first calls U2_Net_ServicePoll() and wait at most 2ms for work
       //to keep the Uthernet II serviced.
       U2_Net_WaitForWork(timeout);
   }
@@ -419,7 +421,7 @@ static void StatusMonitorFn(__unused async_context_t *context, async_at_time_wor
     case WIFI_CONNECTED:
       TurnWifiLedOn();
       
-      absolute_time_t now = get_absolute_time();
+      const absolute_time_t now = get_absolute_time();
       static absolute_time_t lastCheck = 0;
       
       //Check if the WIFI connection is still up every LINK_CHECK_INTERVAL_US
@@ -449,7 +451,7 @@ static void StatusMonitorFn(__unused async_context_t *context, async_at_time_wor
 static void AddStatusMonitorWorker(async_context_t *context) {
   #ifndef NDEBUG
   static bool onceOnly = false;
-  assert( onceOnly == false);
+  assert(onceOnly == false);
   onceOnly = true;
   #endif
   
