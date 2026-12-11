@@ -61,7 +61,7 @@ static void EnableAppleResetInterrupt() {
 //
 //Use Core 1 to run Bus Loop
 //
-void __no_inline_not_in_flash_func(core1Main)() {
+void __no_inline_not_in_flash_func(Core1Main)() {
   //No interrupt on this core
   //Bus Loop is time critical
   save_and_disable_interrupts();  
@@ -102,7 +102,7 @@ static void PicoW_ServiceU2(void) {
 //
 //Use Core 0 to run background task such as TFTP or NTP Time sync
 //
-void core0Loop() {
+void Core0Loop() {
   const uint32_t NEXTUPDATE_SUCCESS = (24*60*60*1000);  //If last NTP update is successful, re-sync in 24hr
   const uint32_t NEXTUPDATE_FAILED  = (5*60*1000);      //If last NTP update failed, try again in 5 min
   absolute_time_t nextUpdateTime;
@@ -203,9 +203,9 @@ int main() {
   // connected to Apple.
   //
 #ifdef NDEBUG
-  if (appleConnected) multicore_launch_core1(core1Main);  
+  if (appleConnected) multicore_launch_core1(Core1Main);  
 #else
-  multicore_launch_core1(core1Main);  //DEBUG build
+  multicore_launch_core1(Core1Main);  //DEBUG build. always run Apple Bus Loop
 #endif
 
   //
@@ -227,11 +227,11 @@ int main() {
   DEBUG_PRINTF("Free heap  = %d\n",GetFreeHeap());
   
   //
-  //Core0: Running Wifi if connected to Apple IIc
-  //       User Terminal if not.
+  //Core0: Run Core0Loop() if connected to Apple IIc
+  //       Run User Terminal if not.
   //
   if (appleConnected) {
-    core0Loop();  //Running Wifi
+    Core0Loop();  //No return. WIFI and background tasks
   } else {
     stdio_usb_init();
     InitPicoLed();
@@ -245,6 +245,7 @@ int main() {
     }
   }
 
+  /* unreachable */
   while(true);
   return 0;
 }
