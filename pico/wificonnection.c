@@ -1,6 +1,7 @@
 #include <stdatomic.h>
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
+#include "pico/async_context_poll.h"
 #include "lwip/dns.h"
 #include "wificonnection.h"
 #include "misc.h"
@@ -26,6 +27,8 @@ static uint32_t last_wifi_country = CYW43_COUNTRY_WORLDWIDE;
 static bool hasInitedCyw43 = false;
 static bool wifiConnected = false;
 static atomic_bool abortRequested = false;
+static async_context_poll_t async_ctx;
+
 
 
 /**
@@ -34,14 +37,17 @@ static atomic_bool abortRequested = false;
  *  \param [in] WIFI_COUNTRY Country Code (see CYW43_COUNTRY_)
  *  
  *  \details This function can be called multiple times. Subsequent calls have no effect.
+ *  cyw43_arch_deinit() destorys its async context. A custom context is used so that our
+ *  workers can survive after cyw43_deinit();
  */
-void InitCyw43(const uint32_t wifi_country) {
+static void InitCyw43(const uint32_t wifi_country) {
   if (!CheckPicoW()) return;
   
   TRACE_PRINTF("InitCyw43()\n");
   if (!hasInitedCyw43) {
     last_wifi_country = wifi_country; //save wifi_country
     hasInitedCyw43 = true;
+    cyw43_arch_set_async_context(&async_ctx.core); //must be called before cyw43_arch_init()
     cyw43_arch_init_with_country(wifi_country);
     cyw43_arch_enable_sta_mode();  
   }
@@ -50,19 +56,37 @@ void InitCyw43(const uint32_t wifi_country) {
 /**
  *  \brief Deinit CYW43 Library
  *  
- *  \details Disconnect any active WIFI connection and deinit CYW43 library
+ *  \details Disconnect any active WIFI connection and deinit CYW43 library.
+ *  cyw43_arch_deinit() removes all its workers from async context.
  */
-void DeinitCyw43() {
+static void DeinitCyw43() {
   if (hasInitedCyw43) {
     //Disconnect WIFI
     TRACE_PRINTF("Disconnecting WIFI\n");
     cyw43_arch_disable_sta_mode();  //Disconnect any WIFI Connection
-    cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN,0); //Turn off LED
+    wifiConnected = false;
+    TurnWifiLedOff();
     
     TRACE_PRINTF("cyw43_arch_deinit()\n");
     cyw43_arch_deinit();    
     hasInitedCyw43 = false;
   }
+}
+
+/**
+ *  \brief Deinit and then Init CYW43 library
+ *  
+ *  \details CYW43 Library will go crazy if we keep on connecting and disconnecting WIFI
+ *  deinit then re-init the library seems to fix the problem.
+ */
+static void ReinitCyw43() {
+  DeinitCyw43();
+  InitCyw43(last_wifi_country);
+}
+
+void InitWifiConnection(const uint32_t wifi_country) {
+    async_context_poll_init_with_defaults(&async_ctx);
+    InitCyw43(wifi_country);
 }
 
 /**
@@ -120,7 +144,7 @@ static int wifi_connect_timeout_ms(const char *ssid, const char *pw, uint32_t au
       }
       
       if (abortRequested) {
-        DEBUG_PRINTF("Aborted in wifi_connect_timeout_ms()\n"); 
+        INFO_PRINTF("Aborted in wifi_connect_timeout_ms()\n"); 
         *aborted_out = true;
         return PICO_ERROR_CONNECT_FAILED;
       }
@@ -137,7 +161,7 @@ static int wifi_connect_timeout_ms(const char *ssid, const char *pw, uint32_t au
   if (status == CYW43_LINK_UP) {
       return PICO_OK; // success
   } else if (status == CYW43_LINK_BADAUTH) {
-      DEBUG_PRINTF("BADAUTH !!!!!!!!!!!\n");
+      INFO_PRINTF("WIFI Connect Error: BADAUTH !!!!!!!!!!!\n");
       return PICO_ERROR_BADAUTH;    //-7
   } else {
       return PICO_ERROR_CONNECT_FAILED;
@@ -180,23 +204,20 @@ static enum WifiConnectionError WifiConnectionConnectImpl(const char* ssid, cons
   } else {
     //Have we connected to WIFI before?
     if (wifiConnected) {
-      //Previous WIFI connection is dropped. Reset CYW43 before re-connect
-      //CYW43 Library will go crazy if we keep on connecting and disconnecting WIFI
-      //deinit then re-init the library seems to fix the problem.
+      //Previous WIFI connection is dropped. Reset CYW43 before re-connect WIFI
       DEBUG_PRINTF("Resetting CYW43 and reconnect to WIFI\n");
-      wifiConnected = false;
-      DeinitCyw43();
-      InitCyw43(last_wifi_country);
+      ReinitCyw43();
       TurnWifiLedOn();
     }
   }
 
   //If SSID is empty, don't proceed
   if (ssid[0]=='\0') {
-    DEBUG_PRINTF("SSID not set\n");
+    INFO_PRINTF("SSID not set\n");
     return ERR_SSIDNOTSET;
-  }      
-  DEBUG_PRINTF("SSID=%s\n",ssid);  
+  } else {
+    DEBUG_PRINTF("SSID=%s\n",ssid);  
+  }
   
   //If wpakey is empty, use CYW43_AUTH_OPEN
   uint32_t authType;
@@ -248,8 +269,9 @@ static enum WifiConnectionError WifiConnectionConnectImpl(const char* ssid, cons
       do {
         sleep_ms(1);
         U2_Net_ServicePoll(); 
+        cyw43_arch_poll();
         if (abortRequested) {
-          DEBUG_PRINTF("WifiConnectionConnect() aborted during delay between connection attempts\n");
+          INFO_PRINTF("WifiConnectionConnect() aborted during delay between connection attempts\n");
           abortRequested = false;
           return ERR_ABORTED;
         }

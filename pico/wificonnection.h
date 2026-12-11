@@ -17,8 +17,7 @@ enum WifiConnectionError {
   ERR_ABORTED           //Aborted during delay between connection attempts
 };
 
-void InitCyw43(const uint32_t WIFI_COUNTRY);
-void DeinitCyw43(); 
+void InitWifiConnection(const uint32_t wifi_country);
 
 void TurnWifiLedOn();
 void TurnWifiLedOff();

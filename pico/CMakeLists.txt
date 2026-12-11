@@ -40,7 +40,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     terminal.c
     slinky.c
     fpu.c
-		wificonnection.c
+    wificonnection.c
     network.cpp
     udptask.cpp
     ntptask.cpp
@@ -50,7 +50,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     tftptxtask.cpp
     tftpstate.c
     imagewriter.cpp
-		uthernet2.c
+    uthernet2.c
     uthernet2_net.cpp
     u2_monitor.c
     u2_busaudit.c
@@ -79,12 +79,12 @@ pico_add_extra_outputs(${CMAKE_PROJECT_NAME})
 
 #to compile .pio file
 pico_generate_pio_header(${CMAKE_PROJECT_NAME}
-	${CMAKE_CURRENT_SOURCE_DIR}/a2bus_rp2350.pio
+  ${CMAKE_CURRENT_SOURCE_DIR}/a2bus_rp2350.pio
 )
 
 #include directories
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
-	${CMAKE_CURRENT_SOURCE_DIR}
+  ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 #linked libraries
