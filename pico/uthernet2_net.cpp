@@ -1844,7 +1844,7 @@ void U2_Net_ServicePoll(void) {
 void U2_Net_WaitForWork(absolute_time_t until) {
   U2_Net_ServicePoll();
   const absolute_time_t slice = make_timeout_time_ms(2);  //2ms from now
-  cyw43_arch_wait_for_work_until(MIN(slice,until));
+  cyw43_arch_wait_for_work_until(absolute_time_min(slice,until));
 }
 
 void U2_Net_Poll(void) {

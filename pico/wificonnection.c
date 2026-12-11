@@ -20,16 +20,41 @@
 //
 static const int WIFI_MAX_ATTEMPT = 3;
 
+//Status Monitor Async Context Worker Execution Interval
+//It is also the blinking interval of WIFI LED
+static const uint32_t STATUS_MONITOR_INTERVAL_MS = 503;   //503 is a prime number
+
+//Interval of checking if a WIFI connection is dropped.
+static const absolute_time_t LINK_CHECK_INTERVAL_US = (3 * 1e6);
+
 //
 //Global Variables
 //
 static uint32_t last_wifi_country = CYW43_COUNTRY_WORLDWIDE;
 static bool hasInitedCyw43 = false;
-static bool wifiConnected = false;
+static enum WifiConnectionStatus wifiStatus = WIFI_DISCONNECTED;
+static bool ledStatus = false; //cache the status of WIFI LED
 static atomic_bool abortRequested = false;
 static async_context_poll_t async_ctx;
 
+//
+//Function Prototypes
+//
+static void TurnWifiLedOn();
+static void TurnWifiLedOff();
+static void AddStatusMonitorWorker(async_context_t *context);
 
+
+/**
+ *  \brief Get WIFI connection status
+ *  
+ *  \return WIFI Status as defined in enum WifiConnectionStatus
+ *  
+ *  \details Get WIFI connection status
+ */
+enum WifiConnectionStatus GetWifiStatus(){
+  return wifiStatus;
+}
 
 /**
  *  \brief Initialize CYW43 Library
@@ -46,10 +71,10 @@ static void InitCyw43(const uint32_t wifi_country) {
   TRACE_PRINTF("InitCyw43()\n");
   if (!hasInitedCyw43) {
     last_wifi_country = wifi_country; //save wifi_country
-    hasInitedCyw43 = true;
     cyw43_arch_set_async_context(&async_ctx.core); //must be called before cyw43_arch_init()
     cyw43_arch_init_with_country(wifi_country);
     cyw43_arch_enable_sta_mode();  
+    hasInitedCyw43 = true;
   }
 }
 
@@ -64,7 +89,7 @@ static void DeinitCyw43() {
     //Disconnect WIFI
     TRACE_PRINTF("Disconnecting WIFI\n");
     cyw43_arch_disable_sta_mode();  //Disconnect any WIFI Connection
-    wifiConnected = false;
+    wifiStatus = WIFI_DISCONNECTED;
     TurnWifiLedOff();
     
     TRACE_PRINTF("cyw43_arch_deinit()\n");
@@ -84,9 +109,23 @@ static void ReinitCyw43() {
   InitCyw43(last_wifi_country);
 }
 
+/**
+ *  \brief Initialize WifiConnection module
+ *  
+ *  \param [in]  WIFI_COUNTRY Country Code (see CYW43_COUNTRY_)
+ *  
+ *  \details This function should be called once only.
+ */
 void InitWifiConnection(const uint32_t wifi_country) {
-    async_context_poll_init_with_defaults(&async_ctx);
-    InitCyw43(wifi_country);
+  #ifndef NDEBUG
+  static bool onceOnly = false;
+  assert( onceOnly == false);
+  onceOnly = true;
+  #endif
+  
+  async_context_poll_init_with_defaults(&async_ctx);
+  AddStatusMonitorWorker(&async_ctx.core);
+  InitCyw43(wifi_country);
 }
 
 /**
@@ -94,8 +133,11 @@ void InitWifiConnection(const uint32_t wifi_country) {
  *  
  *  \details Turn on LED on Pico Board
  */
-void TurnWifiLedOn() {
-  if (hasInitedCyw43) cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN,1); //Turn on LED
+static void TurnWifiLedOn() {
+  if (!ledStatus && hasInitedCyw43) {
+    cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN,1); //Turn on LED
+    ledStatus = true;
+  }
 }
 
 /**
@@ -103,8 +145,11 @@ void TurnWifiLedOn() {
  *  
  *  \details Turn off LED on Pico Board
  */
-void TurnWifiLedOff() {
-  if (hasInitedCyw43) cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN,0); //Turn off LED
+static void TurnWifiLedOff() {
+  if (ledStatus && hasInitedCyw43) {
+    cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN,0); //Turn off LED
+    ledStatus = false;
+  }
 }
 
 /**
@@ -199,15 +244,13 @@ static enum WifiConnectionError WifiConnectionConnectImpl(const char* ssid, cons
     
   //Already connected?
   if (cyw43_tcpip_link_status(&cyw43_state,CYW43_ITF_STA )==CYW43_LINK_UP) {
-    assert(wifiConnected);
     return ERR_NONE;
   } else {
     //Have we connected to WIFI before?
-    if (wifiConnected) {
+    if (wifiStatus == WIFI_CONNECTED) {
       //Previous WIFI connection is dropped. Reset CYW43 before re-connect WIFI
       DEBUG_PRINTF("Resetting CYW43 and reconnect to WIFI\n");
       ReinitCyw43();
-      TurnWifiLedOn();
     }
   }
 
@@ -251,7 +294,6 @@ static enum WifiConnectionError WifiConnectionConnectImpl(const char* ssid, cons
       DEBUG_PRINTF("Netmask: %s\n", ip4addr_ntoa(netif_ip4_netmask(&cyw43_state.netif[CYW43_ITF_STA])));      
       DEBUG_PRINTF("DNS Server: %s\n", ip4addr_ntoa(dns_getserver(0)));
            
-      TurnWifiLedOn();
       return ERR_NONE;  //success
     } else {
       DEBUG_PRINTF("wifi_connect errorcode = %d\n",errorcode);
@@ -326,17 +368,97 @@ static enum WifiConnectionError WifiConnectionConnectImpl(const char* ssid, cons
  *  \return ERR_NONE if WIFI is connected. Otherwise, error code asctime
  *  defined in enum WifiConnectionError
  *  
- *  \details This is a wrapper function of WifiConnectionConnectImpl. It turns WIFI LED on
- *  to indicate WIFI is being connected. After calling WifiConnectionConnectImpl(), it sets
- *  wifiConnected to true if WIFI is connected. Otherwise, it sets wifiConnected to false
- *  and turn off WIFI LED.
+ *  \details This is a wrapper function of WifiConnectionConnectImpl. It sets up wifiStatus before
+ *  and after calling WifiConnectionConnectImpl().
  */
 enum WifiConnectionError WifiConnectionConnect(const char* ssid, const char* wpakey) {
-  TurnWifiLedOn();
+  wifiStatus = WIFI_CONNECTING;
   enum WifiConnectionError result = WifiConnectionConnectImpl(ssid, wpakey);
-  if (result == ERR_NONE) wifiConnected = true;
+  if (result == ERR_NONE) {
+    wifiStatus = WIFI_CONNECTED;
+    TurnWifiLedOn();
+  }
   else {
-    wifiConnected = false;
+    wifiStatus = WIFI_DISCONNECTED;
     TurnWifiLedOff();
   }
 }
+
+
+/////////////////////////////////////////////////////////////////////
+//
+// Status Monitor Async Worker
+//
+/////////////////////////////////////////////////////////////////////
+
+static async_at_time_worker_t status_monitor;
+
+/**
+ *  \brief WIFI Status Monitor Worker Function
+ *  
+ *  \param [in] context Pointer to async context
+ *  \param [in] worker Pointer to worker
+ *  
+ *  \details This function runs in the background. If the WIFI is being connected, it blinks
+ *  the WIFI LED. If the WIFI is already connected, it checks if the connection is still up.
+ *  If not, it set wifiStatus to WIFI_DISCONNECT and re-init CYW43 library for next connection
+ */
+static void StatusMonitorFn(__unused async_context_t *context, async_at_time_worker_t *worker) {
+  //reschedule next run
+  async_context_add_at_time_worker_in_ms(context, worker, STATUS_MONITOR_INTERVAL_MS);
+  
+  switch (wifiStatus) {
+    case WIFI_DISCONNECTED:
+      TurnWifiLedOff();
+      break;
+    case WIFI_CONNECTING:
+      //toggle WIFI LED
+      if (ledStatus) TurnWifiLedOff();
+      else TurnWifiLedOn();
+      break;
+    case WIFI_CONNECTED:
+      TurnWifiLedOn();
+      
+      absolute_time_t now = get_absolute_time();
+      static absolute_time_t lastCheck = 0;
+      
+      //Check if the WIFI connection is still up every LINK_CHECK_INTERVAL_US
+      if (absolute_time_diff_us(lastCheck,now) >= LINK_CHECK_INTERVAL_US) {
+        lastCheck = now;
+        if (cyw43_tcpip_link_status(&cyw43_state,CYW43_ITF_STA )!=CYW43_LINK_UP) {
+          INFO_PRINTF("WIFI Connection dropped\n");
+          ReinitCyw43();  //Re-init CYW43 for next connection
+          TurnWifiLedOff();
+          wifiStatus = WIFI_DISCONNECTED;
+        } 
+      }
+      break;
+    default:
+      assert(0);
+  }
+}
+
+/**
+ *  \brief Add Status Monitor Worker to async context
+ *  
+ *  \param [in] context Destination async context
+ *  
+ *  \details It initializes status_monitor variable and add Status Monitor Worker to 
+ *  async context. This function should be called once only.
+ */
+static void AddStatusMonitorWorker(async_context_t *context) {
+  #ifndef NDEBUG
+  static bool onceOnly = false;
+  assert( onceOnly == false);
+  onceOnly = true;
+  #endif
+  
+  //Initialize status_monitor
+  status_monitor.do_work = StatusMonitorFn;
+  status_monitor.user_data = NULL;
+  
+  async_context_add_at_time_worker_in_ms(context, &status_monitor, STATUS_MONITOR_INTERVAL_MS);
+}
+
+
+

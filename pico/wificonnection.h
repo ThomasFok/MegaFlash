@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-//Return code of ConnectWifi
+//Return code of WifiConnectionConnect()
 //see udptask.h
 enum WifiConnectionError {
   ERR_NONE,             //WIFI is connected
@@ -17,10 +17,14 @@ enum WifiConnectionError {
   ERR_ABORTED           //Aborted during delay between connection attempts
 };
 
-void InitWifiConnection(const uint32_t wifi_country);
+enum WifiConnectionStatus {
+  WIFI_DISCONNECTED,
+  WIFI_CONNECTING,
+  WIFI_CONNECTED
+};
 
-void TurnWifiLedOn();
-void TurnWifiLedOff();
+void InitWifiConnection(const uint32_t wifi_country);
+enum WifiConnectionStatus GetWifiStatus();
 
 void WifiConnectionRequestAbort();
 enum WifiConnectionError WifiConnectionConnect(const char* ssid, const char* wpakey);
