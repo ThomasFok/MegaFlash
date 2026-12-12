@@ -13,6 +13,7 @@
 #include "u2_busram.h"
 #include "w5100_regs.h"
 #include "network.h"
+#include "wifihelper.h"
 
 #if PICO_CYW43_ARCH_POLL
 
@@ -701,6 +702,7 @@ static err_t u2_netif_input_wrapper(struct pbuf *p, struct netif *inp) {
   if (legacy && !macraw0) {
     if (u2_saved_netif_input)
       return u2_saved_netif_input(p, inp);
+
     pbuf_free(p);
     return ERR_ARG;
   }
@@ -878,6 +880,8 @@ void U2_Net_Init(u2_push_rx_fn push_rx, u2_push_rx_macraw_fn push_rx_macraw) {
 }
 
 int U2_BUS_RAM(U2_Net_OpenMacraw)(int i) {
+  ReconnectWifiIfDown();  //thomas+
+  
   if (i < 0 || i >= U2_NET_MAX_SOCKETS)
     return -1;
   U2_Net_CloseBus(i);
@@ -1170,6 +1174,8 @@ static struct udp_pcb *u2_udp_open(uint16_t local_port) {
 }
 
 int U2_Net_OpenUdp(int i, uint16_t local_port) {
+  ReconnectWifiIfDown();  //thomas+
+  
   if (i < 0 || i >= U2_NET_MAX_SOCKETS)
     return -1;
   U2_Net_Close(i);
@@ -1216,6 +1222,8 @@ static u8_t u2_raw_recv(void *arg, struct raw_pcb *pcb, struct pbuf *p, const ip
 }
 
 int U2_Net_OpenIpraw(int i, uint8_t proto) {
+  ReconnectWifiIfDown();  //thomas+
+  
   if (i < 0 || i >= U2_NET_MAX_SOCKETS)
     return -1;
   U2_Net_Close(i);
@@ -1295,6 +1303,8 @@ static void u2_reclaim_orphan_tcp(void) {
 }
 
 int U2_Net_OpenTcp(int i) {
+  ReconnectWifiIfDown();  //thomas+
+  
   if (i < 0 || i >= U2_NET_MAX_SOCKETS)
     return -1;
   U2_Net_Close(i);

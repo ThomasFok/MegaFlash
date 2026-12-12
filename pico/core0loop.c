@@ -6,11 +6,13 @@
 #include "ipc.h"
 #include "network.h"
 #include "wificonnection.h"
+#include "wifihelper.h"
 #include "userconfig.h"
 #include "uthernet2.h"
 #include "uthernet2_net.h"
 #include "u2_monitor.h"
 #include "u2_busaudit.h"
+
 
 /////////////////////////////////////////////////////////////////////
 //
@@ -65,7 +67,7 @@ static void Core0LoopPico() {
 static void Core0LoopPicoW() {
   //Initialize CYW43 library
   InitWifiConnection(CYW43_COUNTRY_WORLDWIDE); 
-  
+#if 1
   //Connect to WIFI if WIFI is configured
   if (IsSSIDConfigured()) {
     const enum WifiConnectionError err = WifiConnectionConnect(GetSSID(),GetWPAKey());
@@ -73,6 +75,7 @@ static void Core0LoopPicoW() {
   } else {
     TRACE_PRINTF("SSID Not Configured. Not connecting to WIFI\n");
   }
+#endif
   
   //Serve Uthernet II and IPC commands from another core
   while(true) {
@@ -97,21 +100,33 @@ static void Core0LoopPicoW() {
  *  \param [in] param Payload of IPC message
  *  
  *  \details Execute IPC command. Does not return until
- *  the command finishes.  IPC commands include Test WIFI 
- *  and TFTP Transfer. Both of them are executed from Control Panel 
- *  and no Apple program can access Uthernet II at the same time.
- *  So, it is ok to not serve Uthernet II while executing the IPC
- *  commands.
+ *  the command finishes.  
+ *  
+ *  For WifiTest and TFTP tasks, both of them are executed from Control Panel
+ *  and no Apple program can access Uthernet II at the same time. So, it is
+ *  ok to not serve Uthernet II  while executing the IPC command.
+ *  
+ *  For EnsureWifi, all network access will fail anyway if WIFI is not connected
+ *  So, it is also ok not to serve the Uthernet while execute IPCCMD_ENSUREWIFI command.
+ *  
  */
 static void DispatchIpc(const uint32_t param) {
   struct IpcMsg* msg = (struct IpcMsg*)param;
-  if (msg->command == IPCCMD_WIFITEST) {
-    TestWifi((TestResult_t*)msg->data);
-  } else if (msg->command == IPCCMD_TFTP) {
-    ExecuteTFTP(msg->data /*taskid*/);
-  } else {
-    assert(0); //unknown command
+  switch(msg->command) {
+    case IPCCMD_WIFITEST:
+      TestWifi((TestResult_t*)msg->data);
+      break;
+    case IPCCMD_TFTP:
+      ExecuteTFTP(msg->data /*taskid*/);
+      break;
+    case IPCCMD_ENSUREWIFI:
+      ReconnectWifi_IPC((atomic_bool*)(msg->data));
+      break;
+    default:
+      assert(0);  //unknown command
   }
 }
+
+
 
 

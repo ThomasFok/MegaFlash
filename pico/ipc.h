@@ -7,7 +7,8 @@ extern "C" {
 
 typedef enum {
   IPCCMD_WIFITEST,
-  IPCCMD_TFTP
+  IPCCMD_TFTP,
+  IPCCMD_ENSUREWIFI
 } IpcCmd;
 
 

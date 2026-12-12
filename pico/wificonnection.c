@@ -46,6 +46,16 @@ static void TurnWifiLedOn();
 static void TurnWifiLedOff();
 static void AddStatusMonitorWorker(async_context_t *context);
 
+/**
+ *  \brief Get the WIFI link status
+ *  
+ *  \return true if WIFI is connected and up.
+ *  
+ *  \details Get the WIFI link status
+ */
+bool IsWifiConnected(){
+  return cyw43_tcpip_link_status(&cyw43_state,CYW43_ITF_STA )==CYW43_LINK_UP;
+}
 
 /**
  *  \brief Get WIFI connection status
@@ -106,7 +116,7 @@ static void DeinitCyw43() {
  *  \details CYW43 Library will go crazy if we keep on connecting and disconnecting WIFI
  *  deinit then re-init the library seems to fix the problem.
  */
-static void ReinitCyw43() {
+void ReinitCyw43() {
   DeinitCyw43();
   InitCyw43(last_wifi_country);
 }
@@ -246,7 +256,8 @@ static enum WifiConnectionError WifiConnectionConnectImpl(const char* ssid, cons
   abortRequested = false;
     
   //Already connected?
-  if (cyw43_tcpip_link_status(&cyw43_state,CYW43_ITF_STA )==CYW43_LINK_UP) {
+  if (IsWifiConnected()) {
+    DEBUG_PRINTF("WIFI already connected\n");
     return ERR_NONE;
   } else {
     //WIFI disconnected now. Have we connected to WIFI before?
@@ -433,7 +444,7 @@ static void StatusMonitorFn(__unused async_context_t *context, async_at_time_wor
       //Check if the WIFI connection is still up every LINK_CHECK_INTERVAL_MS
       if (time_reached(nextCheck)) {
         nextCheck = make_timeout_time_ms(LINK_CHECK_INTERVAL_MS);
-        if (cyw43_tcpip_link_status(&cyw43_state,CYW43_ITF_STA )!=CYW43_LINK_UP) {
+        if (!IsWifiConnected()) {
           INFO_PRINTF("WIFI Connection dropped\n");
           ReinitCyw43();  //Re-init CYW43 for next connection
           TurnWifiLedOff();
@@ -468,5 +479,9 @@ static void AddStatusMonitorWorker(async_context_t *context) {
   async_context_add_at_time_worker_in_ms(context, &status_monitor, STATUS_MONITOR_INTERVAL_MS);
 }
 
-
+/////////////////////////////////////////////////////////////////////
+//
+// Ensure
+//
+/////////////////////////////////////////////////////////////////////
 

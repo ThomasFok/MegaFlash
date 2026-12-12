@@ -25,10 +25,12 @@ enum WifiConnectionStatus {
 
 void InitWifiConnection(const uint32_t wifi_country);
 enum WifiConnectionStatus GetWifiStatus();
+bool IsWifiConnected();
 
 void WifiConnectionRequestAbort();
 enum WifiConnectionError WifiConnectionConnect(const char* ssid, const char* wpakey);
 
+void ReinitCyw43();
 
 #ifdef __cplusplus
 }

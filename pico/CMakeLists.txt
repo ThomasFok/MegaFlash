@@ -20,7 +20,7 @@ pico_sdk_init()
 #add source file here
 add_executable(${CMAKE_PROJECT_NAME}
     main.c
-		core0loop.c
+    core0loop.c
     a2bus.c
     busloop.c
     cmdhandler.c
@@ -42,6 +42,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     slinky.c
     fpu.c
     wificonnection.c
+    wifihelper.c
     network.cpp
     udptask.cpp
     ntptask.cpp
