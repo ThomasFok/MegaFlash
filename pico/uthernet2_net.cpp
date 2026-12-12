@@ -708,7 +708,7 @@ static err_t u2_netif_input_wrapper(struct pbuf *p, struct netif *inp) {
   /* ip65 / Contiki MACRAW: deliver to W5100 ring only; lwIP must not see TCP/UDP (spurious RST). */
   if (macraw0) {
     if (p->tot_len > 0 && p->tot_len <= U2_MACRAW_MAX_FRAME) {
-      uint8_t buf[U2_MACRAW_MAX_FRAME];
+      static uint8_t buf[U2_MACRAW_MAX_FRAME];  //thomas: declared as static local to avoid stack overflow
       u16_t len = (u16_t)pbuf_copy_partial(p, buf, p->tot_len, 0);
       if (len > 0) {
         u2_pnat_rx(buf, len);
@@ -787,7 +787,7 @@ static void u2_macraw_tx_drain(void) {
   for (int n = 0; n < U2_MACRAW_TX_DRAIN_PER_POLL; n++) {
     int sock;
     uint16_t len;
-    uint8_t buf[U2_MACRAW_MAX_FRAME];
+    static uint8_t buf[U2_MACRAW_MAX_FRAME];  //thomas: declared as static local to avoid stack overflow
     uint32_t sv = u2_tx_lock();
     if (u2_macraw_tx_q_count == 0) {
       u2_tx_unlock(sv);
