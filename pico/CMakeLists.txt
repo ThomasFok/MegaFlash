@@ -20,6 +20,7 @@ pico_sdk_init()
 #add source file here
 add_executable(${CMAKE_PROJECT_NAME}
     main.c
+		core0loop.c
     a2bus.c
     busloop.c
     cmdhandler.c
@@ -55,9 +56,6 @@ add_executable(${CMAKE_PROJECT_NAME}
     u2_monitor.c
     u2_busaudit.c
 )
-
-# The bus core's switch must not become a jump table in flash.
-set_source_files_properties(uthernet2.c PROPERTIES COMPILE_OPTIONS "-fno-jump-tables")
 
 #Use romdisk_debug.po as ROM Disk for Debug build
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
@@ -109,6 +107,9 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE OC_RP2350=1)
 
 #Allow setting CYW43 PIO clock divisor
 target_compile_definitions(cyw43_driver_picow INTERFACE CYW43_PIO_CLOCK_DIV_DYNAMIC=1)
+
+# Uthernet-II: The bus core's switch must not become a jump table in flash.
+set_source_files_properties(uthernet2.c PROPERTIES COMPILE_OPTIONS "-fno-jump-tables")
 
 # Uthernet II trace. Off in a normal Release build.
 set(U2_IP65_CHECKPOINT "0" CACHE STRING "ip65 bisect: 0=off")
