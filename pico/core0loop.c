@@ -6,6 +6,7 @@
 #include "ipc.h"
 #include "network.h"
 #include "wificonnection.h"
+#include "userconfig.h"
 #include "uthernet2.h"
 #include "uthernet2_net.h"
 #include "u2_monitor.h"
@@ -17,62 +18,100 @@
 //
 /////////////////////////////////////////////////////////////////////
 
+//
+// Function Prototypes
+//
+static void Core0LoopPico();
+static void Core0LoopPicoW();
+static void DispatchIpc(const uint32_t param);
+
+
 //cmdhandler.c can set updateNTPNow to true
+//Note: NTP is currently not implemented.
 volatile bool updateNTPNow = false;
 
-static void PicoW_DispatchIpc(uint32_t param) {
+/**
+ *  \brief Entry of Core0Loop
+ *  
+ *  \details Dispatch to Core0LoopPicoW() or Core0LoopPico()
+ */
+void Core0Loop() {
+  if (CheckPicoW()) Core0LoopPicoW(); //no return
+  else              Core0LoopPico();  //no return
+  
+  /* unreachable */
+  assert(0);
+}
+
+/**
+ *  \brief Core0Loop for Non-W Pico Board
+ *  
+ *  \details Currently, core 0 is only responsible for network related tasks.
+ *  Without WIFI, core 0 has nothing to do. It keeps draining the multicore
+ *  FIFO to avoid blocking another core.
+ */
+static void Core0LoopPico() {
+  while(true) {
+    multicore_fifo_pop_blocking();
+  }
+}
+
+/**
+ *  \brief Core0Loop for Pico W Board
+ *  
+ *  \details Connect to WIFI if WIFI is configured. Then, run a loop
+ *  to serve Uthernet II and IPC command from another core.
+ */
+static void Core0LoopPicoW() {
+  //Initialize CYW43 library
+  InitWifiConnection(CYW43_COUNTRY_WORLDWIDE); 
+  
+  //Connect to WIFI if WIFI is configured
+  if (IsSSIDConfigured()) {
+    const enum WifiConnectionError err = WifiConnectionConnect(GetSSID(),GetWPAKey());
+    if (err != ERR_NONE) INFO_PRINTF("Failed to connect to WIFI. err = %d\n", err);
+  } else {
+    TRACE_PRINTF("SSID Not Configured. Not connecting to WIFI\n");
+  }
+  
+  //Serve Uthernet II and IPC commands from another core
+  while(true) {
+    //Uthernet II
+    U2_Net_Poll();
+    U2_MonPollFlush();  //For debug. No-op in release build
+    
+    //IPC Command from another core
+    uint32_t param;
+    while (multicore_fifo_pop_timeout_us(0, &param)) {
+      DispatchIpc(param);
+    }
+  }
+  
+  /* unreachable */
+  assert(0);
+}
+
+/**
+ *  \brief Dispatch and execute IPC commands
+ *  
+ *  \param [in] param Payload of IPC message
+ *  
+ *  \details Execute IPC command. Does not return until
+ *  the command finishes.  IPC commands include Test WIFI 
+ *  and TFTP Transfer. Both of them are executed from Control Panel 
+ *  and no Apple program can access Uthernet II at the same time.
+ *  So, it is ok to not serve Uthernet II while executing the IPC
+ *  commands.
+ */
+static void DispatchIpc(const uint32_t param) {
   struct IpcMsg* msg = (struct IpcMsg*)param;
   if (msg->command == IPCCMD_WIFITEST) {
     TestWifi((TestResult_t*)msg->data);
   } else if (msg->command == IPCCMD_TFTP) {
     ExecuteTFTP(msg->data /*taskid*/);
-  }
-}
-
-static void PicoW_ServiceU2(void) {
-  U2_Net_Poll();
-  U2_MonPollFlush();
-  uint32_t param;
-  while (multicore_fifo_pop_timeout_us(0, &param))
-    PicoW_DispatchIpc(param);
-}
-
-
-//
-//Use Core 0 to run background task such as TFTP or NTP Time sync
-//
-void Core0Loop() {
-  const uint32_t NEXTUPDATE_SUCCESS = (24*60*60*1000);  //If last NTP update is successful, re-sync in 24hr
-  const uint32_t NEXTUPDATE_FAILED  = (5*60*1000);      //If last NTP update failed, try again in 5 min
-  absolute_time_t nextUpdateTime;
- 
-  //Initialize CYW43 library
-  InitWifiConnection(CYW43_COUNTRY_WORLDWIDE); 
-  
-  if (CheckPicoW()) {
-    do {
-      /* Leave NTP alone while the Apple is using the Uthernet II window. */
-      bool ntpForced = updateNTPNow;
-      updateNTPNow = false;
-      while (!ntpForced && U2_BusActiveRecently(60u * 1000u)) {
-        PicoW_ServiceU2();
-        ntpForced = updateNTPNow;
-      }
-      updateNTPNow = false;
-      U2_MonPollFlush();
-      int err = GetNetworkTime(); //Get current time from NTP Server
-      DEBUG_PRINTF("GetNTP err=%d (%d=NETERR_NONE)\n",err,NETERR_NONE);
-      if (err==NETERR_NONE) nextUpdateTime = make_timeout_time_ms(NEXTUPDATE_SUCCESS);
-      else nextUpdateTime = make_timeout_time_ms(NEXTUPDATE_FAILED);
-
-        do {
-          PicoW_ServiceU2();
-        } while (!time_reached(nextUpdateTime) && !updateNTPNow);
-
-    } while(1);
   } else {
-    //Not running on PicoW
-    //Keep popping fifo queue to avoid blocking
-    while(1) multicore_fifo_pop_blocking();
+    assert(0); //unknown command
   }
 }
+
+

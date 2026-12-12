@@ -306,6 +306,10 @@ const char* GetWPAKey() {
   return pConfig->wifi_wpakey;
 }
 
+bool IsSSIDConfigured() {
+  return pConfig->wifi_ssid[0]!='\0';
+}
+
 uint8_t GetConfigByte1() {
   //Clear NTP Client Flag if not running on PicoW
   //so that ProDOS clock driver is not installed.

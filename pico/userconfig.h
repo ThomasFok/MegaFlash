@@ -79,6 +79,7 @@ typedef struct {
 
 const char* GetSSID();
 const char* GetWPAKey();
+bool IsSSIDConfigured();
 uint8_t GetConfigByte1();
 uint8_t GetConfigByte2();
 int32_t GetTimezoneOffset();
