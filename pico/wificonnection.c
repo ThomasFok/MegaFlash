@@ -25,7 +25,7 @@ static const int WIFI_MAX_ATTEMPT = 3;
 static const uint32_t STATUS_MONITOR_INTERVAL_MS = 503;   //503 is a prime number
 
 //Interval of checking if a WIFI connection is dropped.
-static const absolute_time_t LINK_CHECK_INTERVAL_US = (3 * 1000000ull);
+static const absolute_time_t LINK_CHECK_INTERVAL_MS = (3 * 1000);
 
 ///////////////////////////////////////////////////////////
 //
@@ -218,7 +218,8 @@ static int wifi_connect_timeout_ms(const char *ssid, const char *pw, uint32_t au
 /**
  *  \brief Abort ongoing WIFI connection
  *  
- *  \details Called by another core to abort an ongoing connection
+ *  \details Called by another core to abort an ongoing connection.
+ *  No effect if there is no ongoing connection.
  */
 void WifiConnectionRequestAbort() {
   abortRequested = true;
@@ -248,7 +249,7 @@ static enum WifiConnectionError WifiConnectionConnectImpl(const char* ssid, cons
   if (cyw43_tcpip_link_status(&cyw43_state,CYW43_ITF_STA )==CYW43_LINK_UP) {
     return ERR_NONE;
   } else {
-    //Have we connected to WIFI before?
+    //WIFI disconnected now. Have we connected to WIFI before?
     if (wifiStatus == WIFI_CONNECTED) {
       //Previous WIFI connection is dropped. Reset CYW43 before re-connect WIFI
       DEBUG_PRINTF("Resetting CYW43 and reconnect to WIFI\n");
@@ -278,7 +279,7 @@ static enum WifiConnectionError WifiConnectionConnectImpl(const char* ssid, cons
     DEBUG_PRINTF("\nConnecting to Wifi Attempt:#%d\n",attempt+1);
     
     bool aborted = false;
-    errorcode = wifi_connect_timeout_ms(ssid, wpakey, authType, 15000,&aborted);
+    errorcode = wifi_connect_timeout_ms(ssid, wpakey, authType, 15000, &aborted);
 
     //wifi_connect_timeout_ms() aborted by abortRequested flag?
     if (aborted) {
@@ -375,15 +376,22 @@ static enum WifiConnectionError WifiConnectionConnectImpl(const char* ssid, cons
  */
 enum WifiConnectionError WifiConnectionConnect(const char* ssid, const char* wpakey) {
   wifiStatus = WIFI_CONNECTING;
+  
   enum WifiConnectionError result = WifiConnectionConnectImpl(ssid, wpakey);
+  
   if (result == ERR_NONE) {
     wifiStatus = WIFI_CONNECTED;
     TurnWifiLedOn();
+  } else if (result == ERR_ABORTED) {
+    wifiStatus = WIFI_DISCONNECTED;
+    ReinitCyw43();
   }
   else {
     wifiStatus = WIFI_DISCONNECTED;
     TurnWifiLedOff();
   }
+  
+  return result;
 }
 
 
@@ -420,13 +428,11 @@ static void StatusMonitorFn(__unused async_context_t *context, async_at_time_wor
       break;
     case WIFI_CONNECTED:
       TurnWifiLedOn();
+      static absolute_time_t nextCheck = 0;
       
-      const absolute_time_t now = get_absolute_time();
-      static absolute_time_t lastCheck = 0;
-      
-      //Check if the WIFI connection is still up every LINK_CHECK_INTERVAL_US
-      if (absolute_time_diff_us(lastCheck,now) >= LINK_CHECK_INTERVAL_US) {
-        lastCheck = now;
+      //Check if the WIFI connection is still up every LINK_CHECK_INTERVAL_MS
+      if (time_reached(nextCheck)) {
+        nextCheck = make_timeout_time_ms(LINK_CHECK_INTERVAL_MS);
         if (cyw43_tcpip_link_status(&cyw43_state,CYW43_ITF_STA )!=CYW43_LINK_UP) {
           INFO_PRINTF("WIFI Connection dropped\n");
           ReinitCyw43();  //Re-init CYW43 for next connection
