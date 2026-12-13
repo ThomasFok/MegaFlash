@@ -15,6 +15,10 @@ void ReconnectWifiIfDown();
 void ReconnectWifi_IPC(atomic_bool* completed);
 #endif
 
+void lwip_net_access_init();
+void lwip_net_access_begin();
+void lwip_net_access_end();
+
 
 #ifdef __cplusplus
 }

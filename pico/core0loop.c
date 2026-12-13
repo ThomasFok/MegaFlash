@@ -67,7 +67,8 @@ static void Core0LoopPico() {
 static void Core0LoopPicoW() {
   //Initialize CYW43 library
   InitWifiConnection(CYW43_COUNTRY_WORLDWIDE); 
-#if 1
+  lwip_net_access_init();
+  
   //Connect to WIFI if WIFI is configured
   if (IsSSIDConfigured()) {
     const enum WifiConnectionError err = WifiConnectionConnect(GetSSID(),GetWPAKey());
@@ -75,7 +76,6 @@ static void Core0LoopPicoW() {
   } else {
     TRACE_PRINTF("SSID Not Configured. Not connecting to WIFI\n");
   }
-#endif
   
   //Serve Uthernet II and IPC commands from another core
   while(true) {
@@ -114,13 +114,19 @@ static void DispatchIpc(const uint32_t param) {
   struct IpcMsg* msg = (struct IpcMsg*)param;
   switch(msg->command) {
     case IPCCMD_WIFITEST:
+      lwip_net_access_begin();
       TestWifi((TestResult_t*)msg->data);
+      lwip_net_access_end();
       break;
     case IPCCMD_TFTP:
+      lwip_net_access_begin();
       ExecuteTFTP(msg->data /*taskid*/);
+      lwip_net_access_end();
       break;
     case IPCCMD_ENSUREWIFI:
+      lwip_net_access_begin();
       ReconnectWifi_IPC((atomic_bool*)(msg->data));
+      lwip_net_access_end();
       break;
     default:
       assert(0);  //unknown command
