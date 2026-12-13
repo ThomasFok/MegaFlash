@@ -88,6 +88,8 @@ static netif_input_fn u2_sta_input_real;
  * under the lwIP lock: a core-1 cyw43_arch_lwip_begin stalls the PIO prefetch. */
 static uint8_t u2_macraw_hook;
 static volatile uint8_t u2_net_reset_pending;
+/* The Apple's reset line fell (main.c's GPIO interrupt). See U2_Net_ServicePoll. */
+static volatile uint8_t u2_net_apple_reset;
 static u2_net_socket_t sockets[U2_NET_MAX_SOCKETS];
 /* Plain spin lock (inline SDK primitives only) instead of critical_section_t: the bus core takes
  * this lock from SRAM, and critical_section_enter_blocking is flash code (section 1ev). */
@@ -686,6 +688,80 @@ extern "C" void u2_udp_recv(void *arg, struct udp_pcb *pcb, struct pbuf *p,
     pbuf_free(p);
 }
 
+/* Who gets a frame that arrives while the Apple's MACRAW socket is open.
+ *
+ * Giving every frame to the Apple cuts lwIP off for as long as the socket is
+ * open, and ip65 never closes it: after DATE65 or Contiki nothing that uses
+ * lwIP gets an answer (NTP, TFTP, a W5100 TCP socket such as WGET65's).
+ * A real W5100 gives a frame to the open TCP or UDP socket it belongs to and
+ * only the rest to the raw socket. This does the same with lwIP's pcb lists:
+ * a frame is lwIP's only when lwIP has a pcb for it, so lwIP still never
+ * answers one of the Apple's own connections with a RST.
+ *
+ * h is the first n bytes of the frame (80 covers the longest IPv4 header and
+ * the ports). Runs in lwIP's context. */
+#define U2_RX_APPLE 0
+#define U2_RX_LWIP 1
+#define U2_RX_BOTH 2
+static int u2_rx_owner(const uint8_t *h, uint16_t n) {
+  if (n < 14u)
+    return U2_RX_APPLE;
+  uint16_t et = (uint16_t)(((uint16_t)h[12] << 8) | h[13]);
+  /* ARP: lwIP needs the answers to its own requests, ip65 needs its own. */
+  if (et == 0x0806u)
+    return U2_RX_BOTH;
+  if (et != 0x0800u || n < 14u + 20u || (h[14] >> 4) != 4)
+    return U2_RX_APPLE;
+  uint16_t ihl = (uint16_t)((h[14] & 0x0Fu) * 4u);
+  if (ihl < 20u)
+    return U2_RX_APPLE;
+  /* A later fragment has no ports. */
+  if (((((uint16_t)h[20] << 8) | h[21]) & 0x1FFFu) != 0)
+    return U2_RX_APPLE;
+  uint16_t l4 = (uint16_t)(14u + ihl);
+  if (n < (uint16_t)(l4 + 4u))
+    return U2_RX_APPLE;
+  uint16_t sport = (uint16_t)(((uint16_t)h[l4] << 8) | h[l4 + 1]);
+  uint16_t dport = (uint16_t)(((uint16_t)h[l4 + 2] << 8) | h[l4 + 3]);
+  uint32_t src;
+  memcpy(&src, h + 26, 4); /* network order, as ip4_addr_get_u32 */
+  if (h[23] == 6) {
+    for (struct tcp_pcb *t = tcp_active_pcbs; t; t = t->next)
+      if (t->local_port == dport && t->remote_port == sport && ip4_addr_get_u32(ip_2_ip4(&t->remote_ip)) == src)
+        return U2_RX_LWIP;
+    for (struct tcp_pcb *t = tcp_tw_pcbs; t; t = t->next)
+      if (t->local_port == dport && t->remote_port == sport && ip4_addr_get_u32(ip_2_ip4(&t->remote_ip)) == src)
+        return U2_RX_LWIP;
+    for (struct tcp_pcb_listen *l = tcp_listen_pcbs.listen_pcbs; l; l = l->next)
+      if (l->local_port == dport)
+        return U2_RX_LWIP;
+    return U2_RX_APPLE;
+  }
+  if (h[23] == 17) {
+    /* Both: ip65 and lwIP each run a DHCP client on port 68, and UDP to a
+     * port ip65 has no listener for is dropped there without an answer. */
+    for (struct udp_pcb *u = udp_pcbs; u; u = u->next)
+      if (u->local_port == dport)
+        return U2_RX_BOTH;
+    return U2_RX_APPLE;
+  }
+  return U2_RX_APPLE;
+}
+
+/* The 1.5 KB copy is in its own frame so it is off the stack again before
+ * lwIP runs on a frame that goes to both. */
+static __attribute__((noinline)) void u2_rx_to_ring(struct pbuf *p) {
+  if (p->tot_len > 0 && p->tot_len <= U2_MACRAW_MAX_FRAME) {
+    uint8_t buf[U2_MACRAW_MAX_FRAME];
+    u16_t len = (u16_t)pbuf_copy_partial(p, buf, p->tot_len, 0);
+    if (len > 0) {
+      u2_pnat_rx(buf, len);
+      U2_MonNetRxMacraw(0, len);
+      push_rx_macraw_cb(0, buf, len);
+    }
+  }
+}
+
 extern "C" {
 static err_t u2_netif_input_wrapper(struct pbuf *p, struct netif *inp) {
   if (!p)
@@ -698,26 +774,30 @@ static err_t u2_netif_input_wrapper(struct pbuf *p, struct netif *inp) {
    * Only while the Apple's MACRAW socket is closed (section 1ev). An NTP attempt that was already
    * running (or a Wi-Fi retry) used to take every frame for its whole duration, so a MACRAW OPEN
    * during it received no DHCP/ARP replies at all: the same build then passed or failed depending
-   * on boot-time NTP luck. With MACRAW open the Apple wins and the native op just times out. */
+   * on boot-time NTP luck. With MACRAW open the block below decides frame by frame, so the
+   * Apple still gets its DHCP/ARP replies and the native op gets the frames for its own pcbs. */
   if (legacy && !macraw0) {
     if (u2_saved_netif_input)
       return u2_saved_netif_input(p, inp);
-
     pbuf_free(p);
     return ERR_ARG;
   }
 
-  /* ip65 / Contiki MACRAW: deliver to W5100 ring only; lwIP must not see TCP/UDP (spurious RST). */
+  /* ip65 / Contiki MACRAW: a frame goes to lwIP only when lwIP has a pcb for it (u2_rx_owner),
+   * so lwIP still never sees the Apple's own TCP/UDP (spurious RST). The rest go to the ring. */
   if (macraw0) {
-    if (p->tot_len > 0 && p->tot_len <= U2_MACRAW_MAX_FRAME) {
-      static uint8_t buf[U2_MACRAW_MAX_FRAME];  //thomas: declared as static local to avoid stack overflow
-      u16_t len = (u16_t)pbuf_copy_partial(p, buf, p->tot_len, 0);
-      if (len > 0) {
-        u2_pnat_rx(buf, len);
-        U2_MonNetRxMacraw(0, len);
-        push_rx_macraw_cb(0, buf, len);
-      }
+    netif_input_fn real = u2_saved_netif_input ? u2_saved_netif_input : u2_sta_input_real;
+    int own = U2_RX_APPLE;
+    if (real && real != u2_netif_input_wrapper) {
+      uint8_t h[80];
+      u16_t hn = pbuf_copy_partial(p, h, (u16_t)sizeof(h), 0);
+      own = u2_rx_owner(h, hn);
     }
+    if (own == U2_RX_LWIP)
+      return real(p, inp);
+    u2_rx_to_ring(p);
+    if (own == U2_RX_BOTH)
+      return real(p, inp);
     pbuf_free(p);
     return ERR_OK;
   }
@@ -789,7 +869,7 @@ static void u2_macraw_tx_drain(void) {
   for (int n = 0; n < U2_MACRAW_TX_DRAIN_PER_POLL; n++) {
     int sock;
     uint16_t len;
-    static uint8_t buf[U2_MACRAW_MAX_FRAME];  //thomas: declared as static local to avoid stack overflow
+    uint8_t buf[U2_MACRAW_MAX_FRAME];
     uint32_t sv = u2_tx_lock();
     if (u2_macraw_tx_q_count == 0) {
       u2_tx_unlock(sv);
@@ -982,6 +1062,10 @@ static void u2_free_pending(int i) {
 void U2_BUS_RAM(U2_Net_RequestReset)(void) {
   __atomic_store_n(&u2_net_reset_pending, 1, __ATOMIC_RELEASE);
   U2_RequestCore0NetPoll();
+}
+
+void U2_Net_RequestAppleReset(void) {
+  __atomic_store_n(&u2_net_apple_reset, 1, __ATOMIC_RELEASE);
 }
 
 /* Bus core (core 1). Never takes the lwIP lock: cyw43_arch_lwip_begin from here stalls the PIO
@@ -1303,7 +1387,7 @@ static void u2_reclaim_orphan_tcp(void) {
 }
 
 int U2_Net_OpenTcp(int i) {
-  ReconnectWifiIfDown();  //thomas+
+  ReconnectWifiIfDown();  //thomas+  
   
   if (i < 0 || i >= U2_NET_MAX_SOCKETS)
     return -1;
@@ -1595,6 +1679,23 @@ void U2_Net_ServicePoll(void) {
     return;
   U2_BaCore0Poll();
   u2_note_bus_activity();
+  /* The reset code below keeps a socket that was opened after the W5100's last
+   * software reset (MR $80), because for a program that is still running that
+   * socket is its own. ip65 writes MR $80 and then opens its raw socket, so
+   * after Ctrl-Reset or Ctrl-OA-Reset the raw socket of a program that is gone
+   * stayed open, with the input hook in, until the Pico was restarted. The
+   * Apple's reset line means no program is left: every socket is closed,
+   * whatever its epoch. The Apple is held in reset or in its ROM here, so the
+   * bus core is not in these sockets. */
+  if (__atomic_exchange_n(&u2_net_apple_reset, 0, __ATOMIC_ACQ_REL)) {
+    for (int i = 0; i < U2_NET_MAX_SOCKETS; i++) {
+      if (sockets[i].type == PCB_NONE && !sockets[i].need_close && !sockets[i].pend_tcp &&
+          !sockets[i].pend_conn && !sockets[i].pend_udp && !sockets[i].pend_raw && !sockets[i].hold)
+        continue;
+      u2_net_close_core0(i);
+    }
+    __atomic_store_n(&u2_macraw_hook, 0, __ATOMIC_RELEASE);
+  }
   if (__atomic_exchange_n(&u2_net_reset_pending, 0, __ATOMIC_ACQ_REL)) {
     /* MR $80 already bumped u2_cmd_epoch and cleared the register file on the bus core, in
      * one step (u2_reset, section 1ev). All that is left for core 0 is to drop the pcbs.
@@ -1885,6 +1986,7 @@ void U2_Net_Init(u2_push_rx_fn push_rx, u2_push_rx_macraw_fn push_rx_macraw) {
 }
 void U2_Net_Close(int i) { (void)i; }
 void U2_Net_RequestReset(void) {}
+void U2_Net_RequestAppleReset(void) {}
 int U2_Net_DisconTcp(int i) {
   (void)i;
   return -1;

@@ -114,19 +114,13 @@ static void DispatchIpc(const uint32_t param) {
   struct IpcMsg* msg = (struct IpcMsg*)param;
   switch(msg->command) {
     case IPCCMD_WIFITEST:
-      lwip_net_access_begin();
       TestWifi((TestResult_t*)msg->data);
-      lwip_net_access_end();
       break;
     case IPCCMD_TFTP:
-      lwip_net_access_begin();
       ExecuteTFTP(msg->data /*taskid*/);
-      lwip_net_access_end();
       break;
     case IPCCMD_ENSUREWIFI:
-      lwip_net_access_begin();
       ReconnectWifi_IPC((atomic_bool*)(msg->data));
-      lwip_net_access_end();
       break;
     default:
       assert(0);  //unknown command

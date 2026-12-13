@@ -28,6 +28,9 @@ void U2_Net_Init(u2_push_rx_fn push_rx, u2_push_rx_macraw_fn push_rx_macraw);
 void U2_Net_Close(int i);
 /** Ask core 0 to close every socket. Core 1 must not call U2_Net_Close from MR $80. */
 void U2_Net_RequestReset(void);
+/** The Apple's reset line fell. Core 0 closes every W5100 socket, including a raw
+ *  socket opened since the last MR $80. Safe from an interrupt. */
+void U2_Net_RequestAppleReset(void);
 /** Graceful TCP close (FIN). CLOSE uses U2_Net_Close (abort). Core 0. Returns 0 if accepted. */
 int  U2_Net_DisconTcp(int i);
 int  U2_Net_OpenUdp(int i, uint16_t local_port);

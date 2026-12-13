@@ -40,7 +40,12 @@ void gpio_intr_callback(uint gpio, uint32_t events){
     if (IsUDPTaskRunning() && !IsNTPTaskRunning()) {
       UDPTask_RequestAbortIfRunning(); 
     }
+    
     U2_Net_RequestReset();
+    //A reset of the Apple closes every Uthernet II socket (see
+    //U2_Net_ServicePoll). U2_Net_RequestReset alone keeps ip65's raw socket.
+    U2_Net_RequestAppleReset();
+    
     
     //Abort Erase Flash Disk
     //Read the note at AbortEraseFlashDisk() for more info
