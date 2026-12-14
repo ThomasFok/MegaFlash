@@ -50,7 +50,7 @@ static void ReconnectWifi() {
   }
   
   //Try to connect to WIFI if WIFI is configured
-  if (IsSSIDConfigured()) ConnectToWifiBlocking(GetSSID(),GetWPAKey(),WIFICONN_NORETRY);
+  if (IsSSIDConfigured()) ConnectToWifiBlocking(WIFICONN_NORETRY);
 }
 
  /**

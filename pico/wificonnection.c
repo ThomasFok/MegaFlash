@@ -4,6 +4,7 @@
 #include "pico/async_context_poll.h"
 #include "lwip/dns.h"
 #include "wificonnection.h"
+#include "userconfig.h"
 #include "misc.h"
 #include "debug.h"
 #include "uthernet2_net.h"
@@ -45,6 +46,7 @@ static async_context_poll_t async_ctx;
 static void TurnWifiLedOn();
 static void TurnWifiLedOff();
 static void AddStatusMonitorWorker(async_context_t *context);
+static void ResetWifiConnectionPoll();
 
 /**
  *  \brief Get the WIFI link status
@@ -378,8 +380,6 @@ static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, cons
 /**
  *  \brief Connect to WIFI network
  *  
- *  \param [in] ssid WIFI SSID
- *  \param [in] wpakey WIFI Authentication Key
  *  \param [in] retry =WIFICONN_RETRY: If failed to connect, retry up to WIFI_MAX_ATTEMPT attempts. =WIFICONN_NORETRY: no retry upon connection failure.  
  *  \return ERR_NONE if WIFI is connected. Otherwise, error code asctime
  *  defined in enum WifiConnectionError
@@ -389,14 +389,15 @@ static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, cons
  *  This is a blocking call. It may take a few tens of seconds to complete.
  *  
  */
-enum WifiConnectionError ConnectToWifiBlocking(const char* ssid, const char* wpakey, const enum WifiConnectionRetry retry) {
+enum WifiConnectionError ConnectToWifiBlocking(const enum WifiConnectionRetry retry) {
   wifiStatus = WIFI_CONNECTING;
   
-  enum WifiConnectionError result = ConnectToWifiBlockingImpl(ssid, wpakey, retry);
+  enum WifiConnectionError result = ConnectToWifiBlockingImpl(GetSSID(), GetWPAKey(), retry);
   
   if (result == ERR_NONE) {
     wifiStatus = WIFI_CONNECTED;
     TurnWifiLedOn();
+    ResetWifiConnectionPoll();
   } else if (result == ERR_ABORTED) {
     wifiStatus = WIFI_DISCONNECTED;
     ReinitCyw43();
@@ -485,13 +486,95 @@ static void AddStatusMonitorWorker(async_context_t *context) {
 
 
 
+/////////////////////////////////////////////////////////////////////
+//
+// WifiConnectionPollBlocking()
+//
+// Called by core 0 main loop to check if WIFI is connected.
+// If disconnected, it tries to reconnect to WIFI.
+// The process may take 20 seconds. So, this is a blocking call.
+//
+/////////////////////////////////////////////////////////////////////
+static absolute_time_t nextRunAt = 0;
+static uint32_t retryCount = 0;
+
+/**
+ *  \brief Get delay between retrying reconnection to WIFI
+ *  
+ *  \return delay time in ms
+ *  
+ *  \details The delay time depends on retry count. If we keep failing connecting to WIFI,
+ *  the delay time increase to avoid connecting to WIFI router continuously .
+ */
+static uint32_t GetDelayBetweenRetry_ms() {
+    if (retryCount == 0)    return  10*1000; //delay when WIFI is connected
+    if (retryCount <=2)     return  15*1000; //delay after 1st and 2nd retry
+    else if (retryCount<=4) return  30*1000; //delay after 3rd and 4th retry
+    else if (retryCount<=6) return  60*1000; //delay after 5th and 6th retry
+    else                    return 180*1000; //dealy after subsequent retry
+}
 
 
+/**
+ *  \brief Schedule Next Run of Checking WIFI connection
+ *  
+ *  \details Schedule Next Run of Checking WIFI connection
+ */
+static void ScheduleNextRun() {
+  const uint32_t delay_ms = GetDelayBetweenRetry_ms();
+  nextRunAt = make_timeout_time_ms(delay_ms);
+  TRACE_PRINTF("Schedule Next WifiConnectionPollBlocking() after %dms\n", delay_ms);
+}
 
+/**
+ *  \brief Reset variables associated WifiConnectionPollBlocking()
+ *  
+ *  \details Should be called when WIFI is connected successfuly to reset retryCount to 0.
+ */
+static void ResetWifiConnectionPoll() {
+  retryCount = 0;
+  ScheduleNextRun();
+}
 
-
-
-
+/**
+ *  \brief Check WIFI connection regularly and try to reconnect if connection is dropped.
+ *  
+ *  \details Should be called in main loop of core 0. WIFI connection attempt may take 20 seconds
+ *  So, this is a blocking call and should not be called in async context worker function.
+ */
+void WifiConnectionPollBlocking() {
+  //First call to WifiConnectionPollBlocking()
+  //Call ResetWifiConnectionPoll() to schedule the next run time
+  if (nextRunAt == 0) {
+    ResetWifiConnectionPoll();
+    return;
+  }
+  
+  //Time to check WIFI connection?
+  if (!time_reached(nextRunAt)) {
+    return;
+  }
+  
+  //We can do nothing if SSID is not configured.
+  if (!IsSSIDConfigured()) {
+    return;
+  }
+  
+  //Check WIFI connection
+  if (IsWifiConnected()) {
+    retryCount = 0; //make sure retryCount is reset to 0.
+  } else {
+    //WIFI Disconnected. Try to reconnect to WIFI
+    INFO_PRINTF("WifiConnectionPollBlocking() Disconnected. Try to reconnect retryCount=%d\n",retryCount);
+    enum WifiConnectionError result = ConnectToWifiBlocking(WIFICONN_NORETRY);
+    
+    if (result != ERR_NONE) {
+      ++retryCount;
+    }    
+  }
+  
+  ScheduleNextRun();
+}
 
 
 

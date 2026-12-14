@@ -70,7 +70,7 @@ static void Core0LoopPicoW() {
   
   //Connect to WIFI if WIFI is configured
   if (IsSSIDConfigured()) {
-    const enum WifiConnectionError err = ConnectToWifiBlocking(GetSSID(),GetWPAKey(),WIFICONN_RETRY);
+    const enum WifiConnectionError err = ConnectToWifiBlocking(WIFICONN_RETRY);
     if (err != ERR_NONE) INFO_PRINTF("Failed to connect to WIFI. err = %d\n", err);
   } else {
     TRACE_PRINTF("SSID Not Configured. Not connecting to WIFI\n");
@@ -81,6 +81,9 @@ static void Core0LoopPicoW() {
     //Uthernet II
     U2_Net_Poll();
     U2_MonPollFlush();  //For debug. No-op in release build
+    
+    //WIFI Connection
+    WifiConnectionPollBlocking();
     
     //IPC Command from another core
     uint32_t param;

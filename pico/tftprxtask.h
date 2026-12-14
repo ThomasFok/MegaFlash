@@ -11,7 +11,7 @@ public:
               const uint32_t tftp_max_attempt,const uint16_t tftp_server_port);
 
   //Override Run()
-  virtual void Run(const char* ssid, const char* wpakey) override;
+  virtual void Run() override;
   
 protected:
   uint32_t block_received_;   //Number of ProDOS block received

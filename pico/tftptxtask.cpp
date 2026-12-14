@@ -38,14 +38,14 @@ CTFTPTXTask::~CTFTPTXTask() {
 
 //Override Run()
 //
-void CTFTPTXTask::Run(const char* ssid, const char* wpakey){
+void CTFTPTXTask::Run(){
   tftp_critical_section_enter_blocking();
   tftp_state.status = TFTPSTATUS_WIFICONNECTING;
   tftp_state.tsize = block_count_ * PRODOS_BLOCKSIZE;    //Size of file being sent in bytes.
   tftp_critical_section_exit();
   INFO_PRINTF("tftp_state.status = TFTPSTATUS_WIFICONNECTING\n");
   
-  CTFTPTask::Run(ssid,wpakey);
+  CTFTPTask::Run();
 }
 
 

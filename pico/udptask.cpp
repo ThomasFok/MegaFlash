@@ -121,7 +121,7 @@ void CUDPTask::InitCyw43() {
 ///////////////////////////////////////////////////////////////////
 // Call this function to execute the task
 //
-void CUDPTask::Run(const char* ssid, const char* wpakey) {
+void CUDPTask::Run() {
   CUDPTask::isRunning = true;
   CUDPTask::abortRequested = false;
   CUDPTask::runningObject = this;
@@ -129,7 +129,7 @@ void CUDPTask::Run(const char* ssid, const char* wpakey) {
 
   try {
     //InitCyw43(); REMOVE
-    ConnectWifi(ssid,wpakey);
+    ConnectWifi();
     this->wifiConnected = true;
     
     //Create udp_pcb
@@ -233,8 +233,8 @@ void CUDPTask::Run(const char* ssid, const char* wpakey) {
 // Possible Outcome: 
 //   WIFI Connected (Function returned)
 //   Error (Exception thrown)
-void CUDPTask::ConnectWifi(const char* ssid, const char* wpakey) {
-  const enum WifiConnectionError err = ConnectToWifiBlocking(ssid, wpakey);
+void CUDPTask::ConnectWifi() {
+  const enum WifiConnectionError err = ConnectToWifiBlocking(WIFICONN_RETRY);
   
   //Translate error code from ConnectToWifiBlocking() to exception
   switch (err) {

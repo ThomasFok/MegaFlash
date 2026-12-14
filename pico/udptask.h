@@ -89,7 +89,7 @@ public:
   CUDPTask& operator=(const CUDPTask& ) = delete;
 
   //Public Methods
-  virtual void Run(const char* ssid, const char* wpakey);
+  virtual void Run();
 
   //Getter methods
   bool GetWifiConnected() const {return this->wifiConnected;}
@@ -108,7 +108,7 @@ protected:
   //
   // Wifi Connection
   //
-  void ConnectWifi(const char* ssid, const char* wpakey);
+  void ConnectWifi();
   bool wifiConnected;     //To indicate WIFI is connected
 
   //
