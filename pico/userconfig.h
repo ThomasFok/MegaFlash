@@ -79,6 +79,7 @@ typedef struct {
 
 const char* GetSSID();
 const char* GetWPAKey();
+void CopyWifiAuthentication(char* ssid_buf, char* wpakey_buf);
 bool IsSSIDConfigured();
 uint8_t GetConfigByte1();
 uint8_t GetConfigByte2();
@@ -98,6 +99,7 @@ const char* GetNTPServerOverride();
 bool SaveNTPServerOverride(const char* ntpserver);
 uint8_t GetFlashdriveEnableFlag();
 
+void InitUserConfig();
 void LoadAllConfigs();
 void SaveConfigs();
 bool SaveUserSettings(const uint8_t *settingPtr);

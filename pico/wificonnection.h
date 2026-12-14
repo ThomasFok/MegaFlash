@@ -35,6 +35,7 @@ bool IsWifiConnected();
 void RequestAbortOngoingWifiConnection();
 enum WifiConnectionError ConnectToWifiBlocking(const enum WifiConnectionRetry retry);
 
+void ResetWifiConnectionPoll();
 void WifiConnectionPollBlocking();
 
 

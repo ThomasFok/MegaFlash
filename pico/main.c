@@ -96,6 +96,7 @@ int main() {
   InitActLed();
   InitDMAChannel();
   InitTFTPState();
+  InitUserConfig();
   
   //Enable Pull-down resistors of unused GPIOs
   gpio_pull_down(0);    //UART TX on devboard

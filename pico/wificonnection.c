@@ -46,7 +46,6 @@ static async_context_poll_t async_ctx;
 static void TurnWifiLedOn();
 static void TurnWifiLedOff();
 static void AddStatusMonitorWorker(async_context_t *context);
-static void ResetWifiConnectionPoll();
 
 /**
  *  \brief Get the WIFI link status
@@ -391,9 +390,17 @@ static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, cons
  */
 enum WifiConnectionError ConnectToWifiBlocking(const enum WifiConnectionRetry retry) {
   wifiStatus = WIFI_CONNECTING;
+
+  //It is possible that another core modifies ssid or wpakey when we connect.
+  //So, we make a local copy of them first.
+  char ssid[SSIDLEN+1];
+  char wpakey[WPAKEYLEN+1];
+  CopyWifiAuthentication(ssid,wpakey);  
   
-  enum WifiConnectionError result = ConnectToWifiBlockingImpl(GetSSID(), GetWPAKey(), retry);
+  //Connect to WIFI
+  enum WifiConnectionError result = ConnectToWifiBlockingImpl(ssid, wpakey, retry);
   
+  //Check the result
   if (result == ERR_NONE) {
     wifiStatus = WIFI_CONNECTED;
     TurnWifiLedOn();
@@ -531,7 +538,7 @@ static void ScheduleNextRun() {
  *  
  *  \details Should be called when WIFI is connected successfuly to reset retryCount to 0.
  */
-static void ResetWifiConnectionPoll() {
+void ResetWifiConnectionPoll() {
   retryCount = 0;
   ScheduleNextRun();
 }
@@ -565,7 +572,7 @@ void WifiConnectionPollBlocking() {
     retryCount = 0; //make sure retryCount is reset to 0.
   } else {
     //WIFI Disconnected. Try to reconnect to WIFI
-    INFO_PRINTF("WifiConnectionPollBlocking() Disconnected. Try to reconnect retryCount=%d\n",retryCount);
+    DEBUG_PRINTF("WifiConnectionPollBlocking() Disconnected. Try to reconnect retryCount=%d\n",retryCount);
     enum WifiConnectionError result = ConnectToWifiBlocking(WIFICONN_NORETRY);
     
     if (result != ERR_NONE) {
