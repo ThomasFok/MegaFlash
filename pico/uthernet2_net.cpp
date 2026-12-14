@@ -1966,9 +1966,10 @@ void U2_Net_Poll(void) {
   /* Service before and after the Wi-Fi poll. A LISTEN or OPEN that arrives
    * during cyw43_arch_poll has to be finished before the 6502 reads Sn_SR. */
   U2_Net_ServicePoll();
-  if (cyw43_is_initialized(&cyw43_state))
+  if (cyw43_is_initialized(&cyw43_state)) {
     cyw43_arch_poll();
-  U2_Net_ServicePoll();
+    U2_Net_ServicePoll();
+  }
 }
 
 } // extern "C"
