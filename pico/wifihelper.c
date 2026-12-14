@@ -43,25 +43,27 @@ static void ReconnectWifi() {
   //return if WIFI is already connected and up.
   if (IsWifiConnected()) return;
   
-  //WifiConnectionConnect() will panic if not running on native core
+  //ConnectToWifiBlocking() will panic if not running on native core
   if (get_core_num() != NATIVE_CORE) {
     assert(0);
     return;
   }
   
   //Try to connect to WIFI if WIFI is configured
-  if (IsSSIDConfigured()) WifiConnectionConnect(GetSSID(),GetWPAKey());
+  if (IsSSIDConfigured()) ConnectToWifiBlocking(GetSSID(),GetWPAKey());
 }
 
-/**
+ /**
  *  \brief IPC Implementation of ReconnectWifi
  *  
- *  \param [out] completed Pointer to bool to tell another core the operation has completed
+ *  \param [in] ipcMsgData Payload of IPC Msg
  *  
- *  \details Read the note in ReconnectWifiIfDown() for more information
+ *  \details Read the note in ReconnectWifiIfDownBlocking() for more information
  */
-void ReconnectWifi_IPC(atomic_bool* completed) {
+void ReconnectWifi_IPC(const uint32_t ipcMsgData) {
   assert(get_core_num() == NATIVE_CORE);
+  atomic_bool* completed = (atomic_bool*)(ipcMsgData);
+  
   ReconnectWifi();
   *completed = true;
 }
@@ -74,15 +76,15 @@ void ReconnectWifi_IPC(atomic_bool* completed) {
  *  This function makes its best effort to re-connect the WIFI but it does not guarantee
  *  WIFI is connected.
  */
-void ReconnectWifiIfDown() {
+void ReconnectWifiIfDownBlocking() {
   //return if WIFI is currently up.
   if (IsWifiConnected()) {
-    TRACE_PRINTF("ReconnectWifiIfDown() WIFI is up. return immediately.\n");
+    TRACE_PRINTF("ReconnectWifiIfDownBlocking() WIFI is up. return immediately.\n");
     return;
   }
   
   //Try to connect to WIFI by calling ReconnectWifi().
-  //However, WifiConnectionConnect() uses cyw43_arch_poll() API call. cyw43_arch_poll()
+  //However, ConnectToWifiBlocking() uses cyw43_arch_poll() API call. cyw43_arch_poll()
   //is tied to the CPU core that called cyw43_arch_init(). 
   //The CPU core which called cyw43_arch_init() is defined by NATIVE_CORE macro.
   //If this function is called on NATIVE_CORE, ReconnectWifi() can be
@@ -101,7 +103,7 @@ void ReconnectWifiIfDown() {
     //If a UDPTask is being executed, another core is busy and will not serve the new IPC command
     //Don't proceed the IPC command. Simply do nothing and return
     if (IsUDPTaskRunning()) {
-      WARN_PRINTF("ReconnectWifiIfDown(): Another core is running a UDPTask. Skip the IPC command\n");
+      WARN_PRINTF("ReconnectWifiIfDownBlocking(): Another core is running a UDPTask. Skip the IPC command\n");
       return;
     }
     
@@ -110,10 +112,10 @@ void ReconnectWifiIfDown() {
     atomic_bool completed;
     completed = false;
     msg.command = IPCCMD_ENSUREWIFI;
-    msg.data = (uint32_t)&completed;  //Pointer to bool completed to indicate completion of the IPC command
+    msg.data = (uint32_t)&completed;  //Pointer to atomic_bool completed to indicate completion of the IPC command
     const bool pushed = multicore_fifo_push_timeout_us((uint32_t)&msg,10);
     if (!pushed) {
-      WARN_PRINTF("ReconnectWifiIfDown(): multicore FIFO is full. Skip the IPC command\n");
+      WARN_PRINTF("ReconnectWifiIfDownBlocking(): multicore FIFO is full. Skip the IPC command\n");
       return;
     }
    
@@ -121,7 +123,7 @@ void ReconnectWifiIfDown() {
     while (completed == false) {
       tight_loop_contents();
     }   
-    TRACE_PRINTF("ReconnectWifiIfDown() completed.\n");
+    TRACE_PRINTF("ReconnectWifiIfDownBlocking() completed.\n");
   }
 }
 
@@ -132,7 +134,7 @@ void ReconnectWifiIfDown() {
 // netif.input function pointer
 //
 /////////////////////////////////////////////////////////////////////
-
+//REMOVE These functions are no longer used after patching u2_netif_input_wrapper()
 /*
 The Uthernet II MACRAW socket emulation causes a conflict with other network tasks.
 Lwip has no direct support of receiving MAC frame. So, the u2 module receives MAC frames

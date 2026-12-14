@@ -234,9 +234,9 @@ void CUDPTask::Run(const char* ssid, const char* wpakey) {
 //   WIFI Connected (Function returned)
 //   Error (Exception thrown)
 void CUDPTask::ConnectWifi(const char* ssid, const char* wpakey) {
-  const enum WifiConnectionError err = WifiConnectionConnect(ssid, wpakey);
+  const enum WifiConnectionError err = ConnectToWifiBlocking(ssid, wpakey);
   
-  //Translate error code from WifiConnectionConnect() to exception
+  //Translate error code from ConnectToWifiBlocking() to exception
   switch (err) {
     case ERR_NONE:              //Successful. WIFI is connected.
       break;

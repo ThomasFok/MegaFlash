@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-//Return code of WifiConnectionConnect()
+//Return code of ConnectToWifiBlocking()
 //see udptask.h
 enum WifiConnectionError {
   ERR_NONE,             //WIFI is connected
@@ -27,10 +27,9 @@ void InitWifiConnection(const uint32_t wifi_country);
 enum WifiConnectionStatus GetWifiStatus();
 bool IsWifiConnected();
 
-void WifiConnectionRequestAbort();
-enum WifiConnectionError WifiConnectionConnect(const char* ssid, const char* wpakey);
+void RequestAbortOngoingWifiConnection();
+enum WifiConnectionError ConnectToWifiBlocking(const char* ssid, const char* wpakey);
 
-void ReinitCyw43();
 
 #ifdef __cplusplus
 }

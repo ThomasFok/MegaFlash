@@ -116,7 +116,7 @@ static void DeinitCyw43() {
  *  \details CYW43 Library will go crazy if we keep on connecting and disconnecting WIFI
  *  deinit then re-init the library seems to fix the problem.
  */
-void ReinitCyw43() {
+static void ReinitCyw43() {
   DeinitCyw43();
   InitCyw43(last_wifi_country);
 }
@@ -231,13 +231,13 @@ static int wifi_connect_timeout_ms(const char *ssid, const char *pw, uint32_t au
  *  \details Called by another core to abort an ongoing connection.
  *  No effect if there is no ongoing connection.
  */
-void WifiConnectionRequestAbort() {
+void RequestAbortOngoingWifiConnection() {
   abortRequested = true;
 }
 
 
 /**
- *  \brief WifiConnectionConnect() implementation
+ *  \brief ConnectToWifiBlocking() implementation
  *  
  *  \param [in] ssid WIFI SSID
  *  \param [in] wpakey WIFI Authentication Key
@@ -247,7 +247,7 @@ void WifiConnectionRequestAbort() {
  *  \details This function is originally a member function of CUDPTask. To implement Uthernet-II emulation,
  *  this function becomes a separate C function so that Uthernet-II code can also call it.
  */
-static enum WifiConnectionError WifiConnectionConnectImpl(const char* ssid, const char* wpakey) {
+static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, const char* wpakey) {
   int errorcode, link_status;
   uint32_t delay;
   int attempt=0;  
@@ -327,7 +327,7 @@ static enum WifiConnectionError WifiConnectionConnectImpl(const char* ssid, cons
         U2_Net_ServicePoll(); 
         cyw43_arch_poll();
         if (abortRequested) {
-          INFO_PRINTF("WifiConnectionConnect() aborted during delay between connection attempts\n");
+          INFO_PRINTF("ConnectToWifiBlockingImpl() aborted during delay between connection attempts\n");
           abortRequested = false;
           return ERR_ABORTED;
         }
@@ -382,13 +382,15 @@ static enum WifiConnectionError WifiConnectionConnectImpl(const char* ssid, cons
  *  \return ERR_NONE if WIFI is connected. Otherwise, error code asctime
  *  defined in enum WifiConnectionError
  *  
- *  \details This is a wrapper function of WifiConnectionConnectImpl. It sets up wifiStatus before
- *  and after calling WifiConnectionConnectImpl().
+ *  \details This is a wrapper function of ConnectToWifiBlockingImpl. It sets up wifiStatus before
+ *  and after calling ConnectToWifiBlockingImpl().
+ *  This is a blocking call. It may takes a few tens of seconds to complete.
+ *  
  */
-enum WifiConnectionError WifiConnectionConnect(const char* ssid, const char* wpakey) {
+enum WifiConnectionError ConnectToWifiBlocking(const char* ssid, const char* wpakey) {
   wifiStatus = WIFI_CONNECTING;
   
-  enum WifiConnectionError result = WifiConnectionConnectImpl(ssid, wpakey);
+  enum WifiConnectionError result = ConnectToWifiBlockingImpl(ssid, wpakey);
   
   if (result == ERR_NONE) {
     wifiStatus = WIFI_CONNECTED;

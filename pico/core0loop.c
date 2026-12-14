@@ -67,11 +67,10 @@ static void Core0LoopPico() {
 static void Core0LoopPicoW() {
   //Initialize CYW43 library
   InitWifiConnection(CYW43_COUNTRY_WORLDWIDE); 
-  lwip_net_access_init();
   
   //Connect to WIFI if WIFI is configured
   if (IsSSIDConfigured()) {
-    const enum WifiConnectionError err = WifiConnectionConnect(GetSSID(),GetWPAKey());
+    const enum WifiConnectionError err = ConnectToWifiBlocking(GetSSID(),GetWPAKey());
     if (err != ERR_NONE) INFO_PRINTF("Failed to connect to WIFI. err = %d\n", err);
   } else {
     TRACE_PRINTF("SSID Not Configured. Not connecting to WIFI\n");
@@ -85,7 +84,7 @@ static void Core0LoopPicoW() {
     
     //IPC Command from another core
     uint32_t param;
-    while (multicore_fifo_pop_timeout_us(0, &param)) {
+    if (multicore_fifo_pop_timeout_us(0, &param)) {
       DispatchIpc(param);
     }
   }
@@ -120,7 +119,7 @@ static void DispatchIpc(const uint32_t param) {
       ExecuteTFTP(msg->data /*taskid*/);
       break;
     case IPCCMD_ENSUREWIFI:
-      ReconnectWifi_IPC((atomic_bool*)(msg->data));
+      ReconnectWifi_IPC(msg->data);
       break;
     default:
       assert(0);  //unknown command

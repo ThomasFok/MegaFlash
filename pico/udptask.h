@@ -178,7 +178,7 @@ public:
   static void RequestAbort() {
     INFO_PRINTF("CUDPTask Abort Requested\n");
     CUDPTask::abortRequested = true;
-    WifiConnectionRequestAbort(); //See note below
+    RequestAbortOngoingWifiConnection(); //See note below
   }
   static void RequestAbortIfRunning() {
     if (!IsRunning()) return;
@@ -186,12 +186,12 @@ public:
   }
     
   //////////////////////////////////////////////////////////////////////
-  //WifiConnectionConnect() originally is a member function of CUDPTask. 
+  //ConnectToWifiBlocking() originally is a member function of CUDPTask. 
   //So,setting CUDPTask::abortRequested will abort the member function.
   //But the function has become an individual function. A separate
   //aborteRequested flag is needed to abort the function. The
-  //WifiConnectionRequestAbort() function set this flag. Then,
-  //WifiConnectionConnect() function aborts and return ERR_ABORTED to
+  //RequestAbortOngoingWifiConnection() function set this flag. Then,
+  //ConnectToWifiBlocking() function aborts and return ERR_ABORTED to
   //ConnectWifi() member function. Then, it calls CUDPTask::Abort()
   //to stop the task.
     
