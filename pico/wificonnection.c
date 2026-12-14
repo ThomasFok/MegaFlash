@@ -241,13 +241,14 @@ void RequestAbortOngoingWifiConnection() {
  *  
  *  \param [in] ssid WIFI SSID
  *  \param [in] wpakey WIFI Authentication Key
+ *  \param [in] retry =WIFICONN_RETRY: If failed to connect, retry up to WIFI_MAX_ATTEMPT attempts. =WIFICONN_NORETRY: no retry upon connection failure.
  *  \return ERR_NONE if WIFI is connected. Otherwise, error code asctime
  *  defined in enum WifiConnectionError
  *  
  *  \details This function is originally a member function of CUDPTask. To implement Uthernet-II emulation,
  *  this function becomes a separate C function so that Uthernet-II code can also call it.
  */
-static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, const char* wpakey) {
+static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, const char* wpakey, const enum WifiConnectionRetry retry) {
   int errorcode, link_status;
   uint32_t delay;
   int attempt=0;  
@@ -318,8 +319,8 @@ static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, cons
     else delay = 15000;
     ++attempt;
     
-    if (attempt<WIFI_MAX_ATTEMPT) {
-      DEBUG_PRINTF("Delaying %d\n",delay);
+    if (retry==WIFICONN_RETRY && attempt<WIFI_MAX_ATTEMPT) {
+      DEBUG_PRINTF("Delaying %dms\n",delay);
       absolute_time_t until = make_timeout_time_ms(delay);
       
       do {
@@ -334,7 +335,7 @@ static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, cons
       }while(!time_reached(until));
     }
 
-  }while(attempt<WIFI_MAX_ATTEMPT);
+  }while(retry==WIFICONN_RETRY && attempt<WIFI_MAX_ATTEMPT);
 
 
   //Test Result:
@@ -379,18 +380,19 @@ static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, cons
  *  
  *  \param [in] ssid WIFI SSID
  *  \param [in] wpakey WIFI Authentication Key
+ *  \param [in] retry =WIFICONN_RETRY: If failed to connect, retry up to WIFI_MAX_ATTEMPT attempts. =WIFICONN_NORETRY: no retry upon connection failure.  
  *  \return ERR_NONE if WIFI is connected. Otherwise, error code asctime
  *  defined in enum WifiConnectionError
  *  
  *  \details This is a wrapper function of ConnectToWifiBlockingImpl. It sets up wifiStatus before
  *  and after calling ConnectToWifiBlockingImpl().
- *  This is a blocking call. It may takes a few tens of seconds to complete.
+ *  This is a blocking call. It may take a few tens of seconds to complete.
  *  
  */
-enum WifiConnectionError ConnectToWifiBlocking(const char* ssid, const char* wpakey) {
+enum WifiConnectionError ConnectToWifiBlocking(const char* ssid, const char* wpakey, const enum WifiConnectionRetry retry) {
   wifiStatus = WIFI_CONNECTING;
   
-  enum WifiConnectionError result = ConnectToWifiBlockingImpl(ssid, wpakey);
+  enum WifiConnectionError result = ConnectToWifiBlockingImpl(ssid, wpakey, retry);
   
   if (result == ERR_NONE) {
     wifiStatus = WIFI_CONNECTED;

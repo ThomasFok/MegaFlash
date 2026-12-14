@@ -50,7 +50,7 @@ static void ReconnectWifi() {
   }
   
   //Try to connect to WIFI if WIFI is configured
-  if (IsSSIDConfigured()) ConnectToWifiBlocking(GetSSID(),GetWPAKey());
+  if (IsSSIDConfigured()) ConnectToWifiBlocking(GetSSID(),GetWPAKey(),WIFICONN_NORETRY);
 }
 
  /**
@@ -70,11 +70,12 @@ void ReconnectWifi_IPC(const uint32_t ipcMsgData) {
 
 
 /**
- *  \brief Reconnect to WIFI if WIFI is currently disconnected.
+ *  \brief Explicitly reqeust to reconnect to WIFI if WIFI is currently disconnected.
  *  
  *  \details WIFI is connected at power on. But the WIFI connection may drop later on.
  *  This function makes its best effort to re-connect the WIFI but it does not guarantee
  *  WIFI is connected.
+ *  This function is blocking and may take a few tens of seconds to complete.
  */
 void ReconnectWifiIfDownBlocking() {
   //return if WIFI is currently up.
@@ -101,7 +102,7 @@ void ReconnectWifiIfDownBlocking() {
     INFO_PRINTF("ReconnectWifi() runs via IPC\n");
     
     //If a UDPTask is being executed, another core is busy and will not serve the new IPC command
-    //Don't proceed the IPC command. Simply do nothing and return
+    //Don't proceed the IPC command. Simply give up and return
     if (IsUDPTaskRunning()) {
       WARN_PRINTF("ReconnectWifiIfDownBlocking(): Another core is running a UDPTask. Skip the IPC command\n");
       return;

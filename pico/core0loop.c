@@ -70,7 +70,7 @@ static void Core0LoopPicoW() {
   
   //Connect to WIFI if WIFI is configured
   if (IsSSIDConfigured()) {
-    const enum WifiConnectionError err = ConnectToWifiBlocking(GetSSID(),GetWPAKey());
+    const enum WifiConnectionError err = ConnectToWifiBlocking(GetSSID(),GetWPAKey(),WIFICONN_RETRY);
     if (err != ERR_NONE) INFO_PRINTF("Failed to connect to WIFI. err = %d\n", err);
   } else {
     TRACE_PRINTF("SSID Not Configured. Not connecting to WIFI\n");

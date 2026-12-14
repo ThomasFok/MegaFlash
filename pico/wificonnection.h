@@ -23,12 +23,17 @@ enum WifiConnectionStatus {
   WIFI_CONNECTED
 };
 
+enum WifiConnectionRetry {
+  WIFICONN_NORETRY,
+  WIFICONN_RETRY
+};
+
 void InitWifiConnection(const uint32_t wifi_country);
 enum WifiConnectionStatus GetWifiStatus();
 bool IsWifiConnected();
 
 void RequestAbortOngoingWifiConnection();
-enum WifiConnectionError ConnectToWifiBlocking(const char* ssid, const char* wpakey);
+enum WifiConnectionError ConnectToWifiBlocking(const char* ssid, const char* wpakey, const enum WifiConnectionRetry retry);
 
 
 #ifdef __cplusplus
