@@ -157,6 +157,7 @@ static void StartNTPUpdate() {
   //Connected to WIFI?
   if (!IsWifiConnected()) {
     EndNTPUpdate(&state,NTP_FAILED);
+    return;
   }
   
   //schedule timeout worker
@@ -173,7 +174,7 @@ static void StartNTPUpdate() {
   
   if (err == ERR_OK) {  //dns_gethostbyname() returns IP address immediately
     TRACE_PRINTF("dns_gethostbyname() returns ERR_OK. resolved IP Address=%s\n",ipaddr_ntoa(&state.ntp_server_address));
-    SendNtpRequest(&state);
+    SendNtpRequest(&state);   //Proceed to next step
     return;
   }
   else if (err == ERR_ARG) { 
