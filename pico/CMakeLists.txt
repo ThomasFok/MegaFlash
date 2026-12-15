@@ -43,6 +43,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     fpu.c
     wificonnection.c
     wifihelper.c
+		ntpservice.c
     network.cpp
     udptask.cpp
     ntptask.cpp

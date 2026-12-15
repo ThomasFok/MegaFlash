@@ -7,6 +7,7 @@
 #include "network.h"
 #include "wificonnection.h"
 #include "wifihelper.h"
+#include "ntpservice.h"
 #include "userconfig.h"
 #include "uthernet2.h"
 #include "uthernet2_net.h"
@@ -65,8 +66,9 @@ static void Core0LoopPico() {
  *  to serve Uthernet II and IPC command from another core.
  */
 static void Core0LoopPicoW() {
-  //Initialize CYW43 library
+  //Initialize CYW43 library and NTP Service
   InitWifiConnection(CYW43_COUNTRY_WORLDWIDE); 
+  InitNtpService();
   
   //Connect to WIFI if WIFI is configured
   if (IsSSIDConfigured()) {
@@ -75,6 +77,9 @@ static void Core0LoopPicoW() {
   } else {
     TRACE_PRINTF("SSID Not Configured. Not connecting to WIFI\n");
   }
+  
+  //Start NTP Service
+  StartNTPService(GetNTPClientEnabled());
   
   //Serve Uthernet II and IPC commands from another core
   while(true) {
