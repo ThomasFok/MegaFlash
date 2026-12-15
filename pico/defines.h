@@ -48,8 +48,8 @@
 
 
 //RAM Disk Size in Bytes
-/* 256 KiB. 400 KiB left no room for the 32 KiB W5100 image and the MACRAW queue. */
-#define RAMDISK_SIZE (256*1024)
+/* 320 KiB. 400 KiB left no room for the 32 KiB W5100 image and the MACRAW queue. */
+#define RAMDISK_SIZE (320*1024)
 
 //Slinky Size in Bytes
 #define SLINKY_SIZE (256*1024)
