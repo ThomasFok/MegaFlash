@@ -767,7 +767,7 @@ static err_t u2_netif_input_wrapper(struct pbuf *p, struct netif *inp) {
   if (!p)
     return ERR_ARG;
 
-  const bool legacy = IsUDPTaskRunning() || IsNTPTaskRunning() || IsTestWifiTaskRunning();
+  //not used const bool legacy = IsUDPTaskRunning() || IsNTPTaskRunning() || IsTestWifiTaskRunning();
   const bool macraw0 = (sockets[0].type == PCB_MACRAW && push_rx_macraw_cb);
 
   /* Native MegaFlash (NTP/TFTP/TestWifi): lwIP owns STA ingress; do not copy into ip65 ring.
@@ -776,12 +776,14 @@ static err_t u2_netif_input_wrapper(struct pbuf *p, struct netif *inp) {
    * during it received no DHCP/ARP replies at all: the same build then passed or failed depending
    * on boot-time NTP luck. With MACRAW open the block below decides frame by frame, so the
    * Apple still gets its DHCP/ARP replies and the native op gets the frames for its own pcbs. */
+  #if 0 //no longer needed after implementing u2_rx_owner() function
   if (legacy && !macraw0) {
     if (u2_saved_netif_input)
       return u2_saved_netif_input(p, inp);
     pbuf_free(p);
     return ERR_ARG;
   }
+  #endif
 
   /* ip65 / Contiki MACRAW: a frame goes to lwIP only when lwIP has a pcb for it (u2_rx_owner),
    * so lwIP still never sees the Apple's own TCP/UDP (spurious RST). The rest go to the ring. */
