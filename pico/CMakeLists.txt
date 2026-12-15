@@ -43,7 +43,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     fpu.c
     wificonnection.c
     wifihelper.c
-		ntpservice.c
+    ntpservice.c
     network.cpp
     udptask.cpp
     ntptask.cpp
@@ -141,6 +141,7 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     U2_IP65_CHECKPOINT=${U2_IP65_CHECKPOINT}
     U2_MON_LOG_BUS=${U2_MON_LOG_BUS}
     U2_IP65_TRACE_DATA=${U2_IP65_TRACE_DATA}
+    U2_MACRAW_TRACE=0
   )
 endif()
 

@@ -1947,9 +1947,11 @@ void U2_Net_ServicePoll(void) {
     uint32_t sv = u2_tx_lock();
     q_count = u2_macraw_tx_q_count;
     u2_tx_unlock(sv);
+    #if U2_MACRAW_TRACE
     printf("[u2macraw] tx_q=%u tx_q_drop=%lu lo_err=%lu pbuf_fail=%lu\n",
            (unsigned)q_count, (unsigned long)u2_macraw_tx_q_drop,
            (unsigned long)u2_macraw_tx_lo_err, (unsigned long)u2_macraw_tx_pbuf_fail);
+    #endif
   }
 #endif
 }
