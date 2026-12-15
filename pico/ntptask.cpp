@@ -127,7 +127,7 @@ void CNTPTask::EvtTimeout(uint32_t arg){
 #if 1 //Used the implementation in ntpservice.c to ensure both NTPService and CNTPTask have the same behaviour
 #include "ntpservice.h"  
 const char* CNTPTask::GetNTPServerHostname(){
-  return GetNTPServerHostname();
+  return ::GetNTPServerHostname();  //Don't forget '::'. Otherwise, this function is calling itself and cause a dead loop.
 }
 #else 
 //This is the original implementation before NTP Service is implemented
