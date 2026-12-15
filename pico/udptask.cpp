@@ -126,6 +126,7 @@ void CUDPTask::Run() {
   CUDPTask::abortRequested = false;
   CUDPTask::runningObject = this;
   TRACE_PRINTF("CUDPTask::Run()\n");
+  absolute_time_t nextU2ServiceAt = 0;
 
   try {
     //InitCyw43(); REMOVE
@@ -203,6 +204,12 @@ void CUDPTask::Run() {
       //Abort Request
       if (CUDPTask::abortRequested) {
         CUDPTask::Abort(this);
+      }
+      
+      //Service Uthernet II
+      if (time_reached(nextU2ServiceAt)) {
+        nextU2ServiceAt = make_timeout_time_ms(U2_SERVICE_INTERVAL_MS);
+        U2_Net_Poll();
       }
       
       if (!completed) {

@@ -14,6 +14,11 @@ static constexpr uint32_t HEARTBEAT_PERIOD = 50;        //Execute event loop eve
 static constexpr uint32_t WATCHDOG_TIMEOUT = (10*1000); //Watchdog Timer timeout in msec
 static constexpr size_t   PACKETQUEUE_SIZE = 8;         //Rx Packet Queue Capacity
 
+//How often U2_Net_Poll() is called. Currently, when a UDP task is running, Control Panel is running on Apple.
+//There should be no Uthernet II access at the same time. But we still service U2 regularly (but less frequently) to 
+//avoid potential problem.
+static constexpr uint32_t U2_SERVICE_INTERVAL_MS = HEARTBEAT_PERIOD * 2;
+
 #define TIMEOUT_NEVER at_the_end_of_time
 enum {
   DNSERR_TIMEOUT     = -1,
