@@ -8,7 +8,8 @@ extern "C" {
 typedef enum {
   IPCCMD_WIFITEST,
   IPCCMD_TFTP,
-  IPCCMD_ENSUREWIFI
+  IPCCMD_RECONNECTWIFI,
+  IPCCMD_SETNTPENABLED, //Tell core 0 NTP Enabled user configuration is changed.
 } IpcCmd;
 
 

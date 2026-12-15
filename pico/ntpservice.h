@@ -7,7 +7,7 @@ extern "C" {
 
 void InitNtpService();
 void StartNTPService(const bool ntpEnabled);
-
+const char* GetNTPServerHostname();
 
 #ifdef __cplusplus
 }

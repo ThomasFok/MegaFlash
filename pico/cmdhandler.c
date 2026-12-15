@@ -35,10 +35,6 @@ extern transfermode_t dataBufferTransferMode;
 //--------------------------------------------------------------
 
 
-//Set to true to activate NTP Client now
-//defined in main.c
-extern volatile bool updateNTPNow;
-
 
 //////////////////////////////////////////////////////
 // Initalize Command Handler 
@@ -137,9 +133,17 @@ static void Reconfig() {
   
   //Timezone
   SetNewTimezoneOffset(GetTimezoneOffset());
-  
-  //NTP Client may be enabled.
-  if (GetNTPClientEnabled() && !IsRTCRunning()) updateNTPNow = true;
+}
+
+
+/////////////////////////////////////////////////////////////////
+// Inform another core NTPClientEnabled flag may be changed.
+//
+static void InformCore0NtpClientEnabled() {
+  static struct IpcMsg msg;
+  msg.command = IPCCMD_SETNTPENABLED;
+  msg.data = (uint32_t)GetNTPClientEnabled();   //!=0 Enabled, =0 Disabled
+  multicore_fifo_push_timeout_us((uint32_t)&msg,10);
 }
 
 
@@ -700,6 +704,7 @@ static void DoSaveUserSettings() {
   bool success = SaveUserSettings(dataBuffer);
   if (success) {
     Reconfig();  //User Config changed.
+    InformCore0NtpClientEnabled();
   } else {
     SetError(MFERR_USERCONFIG);
   }

@@ -35,7 +35,7 @@
 #define NEXTUPDATE_SUCCESS_IN_MS  (24*60*60*1000)   //If last NTP update is successful, re-sync in 24hr
 #define NEXTUPDATE_FAILED_IN_MS   (5*60*1000)       //If last NTP update failed, try again in 5 min
 
-//If the timestamp from NTP is smaller than this value, assume it has rolled-over. (will happen in 2036)
+//If the timestamp from NTP is smaller than this value, assume it has rolled-over. (will happen on Feb 7, 2036)
 #define ROLLOVER_LIMIT 3955046400    //1st May,2025 12:00am, 3955046400 = 2208988800 + 1746057600(unix epoch of 1,May,2025)
 
 

@@ -112,7 +112,7 @@ void ReconnectWifiIfDownBlocking() {
     struct IpcMsg msg;
     atomic_bool completed;
     completed = false;
-    msg.command = IPCCMD_ENSUREWIFI;
+    msg.command = IPCCMD_RECONNECTWIFI;
     msg.data = (uint32_t)&completed;  //Pointer to atomic_bool completed to indicate completion of the IPC command
     const bool pushed = multicore_fifo_push_timeout_us((uint32_t)&msg,10);
     if (!pushed) {

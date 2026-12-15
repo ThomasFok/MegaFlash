@@ -7,6 +7,7 @@
 #include "network.h"
 #include "wificonnection.h"
 #include "wifihelper.h"
+#include "rtc.h"
 #include "ntpservice.h"
 #include "userconfig.h"
 #include "uthernet2.h"
@@ -28,10 +29,6 @@ static void Core0LoopPico();
 static void Core0LoopPicoW();
 static void DispatchIpc(const uint32_t param);
 
-
-//cmdhandler.c can set updateNTPNow to true
-//Note: NTP is currently not implemented.
-volatile bool updateNTPNow = false;
 
 /**
  *  \brief Entry of Core0Loop
@@ -114,7 +111,7 @@ static void Core0LoopPicoW() {
  *  ok to not serve Uthernet II  while executing the IPC command.
  *  
  *  For EnsureWifi, all network access will fail anyway if WIFI is not connected
- *  So, it is also ok not to serve the Uthernet while execute IPCCMD_ENSUREWIFI command.
+ *  So, it is also ok not to serve the Uthernet while execute IPCCMD_RECONNECTWIFI command.
  *  
  */
 static void DispatchIpc(const uint32_t param) {
@@ -126,8 +123,13 @@ static void DispatchIpc(const uint32_t param) {
     case IPCCMD_TFTP:
       ExecuteTFTP(msg->data /*taskid*/);
       break;
-    case IPCCMD_ENSUREWIFI:
+    case IPCCMD_RECONNECTWIFI:
       ReconnectWifi_IPC(msg->data);
+      break;
+    case IPCCMD_SETNTPENABLED:;
+      bool ntpEnabled = (msg->data!=0);
+      if (ntpEnabled && !IsRTCRunning() && !IsWifiConnected()) ReconnectWifiIfDownBlocking();
+      StartNTPService(ntpEnabled);
       break;
     default:
       assert(0);  //unknown command
