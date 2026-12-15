@@ -66,9 +66,8 @@ static void EncryptWriteConfigToFlash() {
 // Init cs_wifi_authentication critical section variable
 //    
 void InitUserConfig() {
-  if (!critical_section_is_initialized(&cs_wifi_authentication)) {
-    critical_section_init(&cs_wifi_authentication);
-  }
+  assert(!critical_section_is_initialized(&cs_wifi_authentication));
+  critical_section_init(&cs_wifi_authentication);
 }
 
 /////////////////////////////////////////////////////
@@ -93,6 +92,7 @@ static void InitWifiSettings() {
   pConfig->wifi_options = WIFIOPTIONS;  
   pConfig->wifi_authType = WIFIAUTHTYPE;
   
+  assert(critical_section_is_initialized(&cs_wifi_authentication));
   critical_section_enter_blocking(&cs_wifi_authentication);
   memset(pConfig->wifi_ssid,0,SSIDLEN+1);       //Clear old setting for security
   memset(pConfig->wifi_wpakey,0,SSIDLEN+1);     //Clear old setting for security  
@@ -193,6 +193,7 @@ bool SaveWifiSettings(const uint8_t *settingPtr) {
   }  
   
   //Clear old setting for security
+  assert(critical_section_is_initialized(&cs_wifi_authentication));
   critical_section_enter_blocking(&cs_wifi_authentication);
   memset(pConfig->wifi_ssid,0,SSIDLEN+1);       
   memset(pConfig->wifi_wpakey,0,WPAKEYLEN+1);  
@@ -333,6 +334,7 @@ const char* GetWPAKey() {
  *  being modified during copying.
  */
 void CopyWifiAuthentication(char* ssid_buf, char* wpakey_buf) {
+  assert(critical_section_is_initialized(&cs_wifi_authentication));
   critical_section_enter_blocking(&cs_wifi_authentication);  
   strcpy(ssid_buf,pConfig->wifi_ssid);
   strcpy(wpakey_buf,pConfig->wifi_wpakey);
