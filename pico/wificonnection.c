@@ -26,7 +26,7 @@ static const int WIFI_MAX_ATTEMPT = 3;
 static const uint32_t STATUS_MONITOR_INTERVAL_MS = 503;   //503 is a prime number
 
 //Interval of checking if a WIFI connection is dropped.
-static const absolute_time_t LINK_CHECK_INTERVAL_MS = (3 * 1000);
+static const absolute_time_t LINK_CHECK_INTERVAL_MS = 3001; //3001 is a prime number
 
 ///////////////////////////////////////////////////////////
 //
