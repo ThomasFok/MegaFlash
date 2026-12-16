@@ -8,6 +8,7 @@
 #include "debug.h"
 #include "userconfig.h"
 #include "ipc.h"
+#include "ipcmsgqueue.h"
 #include "network.h"
 
 /////////////////////////////////////////////////////////////////////
@@ -109,14 +110,14 @@ void ReconnectWifiIfDown_Blocking() {
     }
     
     //Ask another core to perform the task
-    struct IpcMsg msg;
-    atomic_bool completed;
-    completed = false;
+    struct ipc_message_t msg;
+    atomic_bool completed = false;
     msg.command = IPCCMD_RECONNECTWIFI;
     msg.data = (uint32_t)&completed;  //Pointer to atomic_bool completed to indicate completion of the IPC command
-    const bool pushed = multicore_fifo_push_timeout_us((uint32_t)&msg,10);
+    const bool pushed = ipc_queue_push_timeout_us(&msg,10);
+    
     if (!pushed) {
-      WARN_PRINTF("ReconnectWifiIfDown_Blocking(): multicore FIFO is full. Skip the IPC command\n");
+      WARN_PRINTF("ReconnectWifiIfDown_Blocking(): ipc message queue is full. Skip the IPC command\n");
       return;
     }
    

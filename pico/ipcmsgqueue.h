@@ -1,5 +1,5 @@
-#ifndef _CORE0LOOP_H
-#define _CORE0LOOP_H
+#ifndef _IPCMSGQUEUE_H
+#define _IPCMSGQUEUE_H
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -16,7 +16,7 @@ struct ipc_message_t {
 void ipc_queue_push_blocking(const struct ipc_message_t* src);
 bool ipc_queue_push_timeout_us(const struct ipc_message_t *src,const uint64_t timeout_us);
 void ipc_queue_pop_blocking(struct ipc_message_t* dest);
-bool ipc_queue_pop_timeout_us(struct ipc_message_t *dest,const uint64_t timeout_us);
+bool ipc_queue_pop_timeout_us(const uint64_t timeout_us, struct ipc_message_t *dest);
 	
 
 

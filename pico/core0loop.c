@@ -4,6 +4,7 @@
 #include "misc.h"
 #include "debug.h"
 #include "ipc.h"
+#include "ipcmsgqueue.h"
 #include "network.h"
 #include "wificonnection.h"
 #include "wifihelper.h"
@@ -27,8 +28,7 @@
 //
 static void Core0LoopPico();
 static void Core0LoopPicoW();
-static void DispatchIpc(const uint32_t param);
-
+static void DispatchIpc(const struct ipc_message_t* msg);
 
 /**
  *  \brief Entry of Core0Loop
@@ -87,9 +87,9 @@ static void Core0LoopPicoW() {
     WifiConnectionPollBlocking();
     
     //IPC Command from another core
-    uint32_t param;
-    if (multicore_fifo_pop_timeout_us(0, &param)) {
-      DispatchIpc(param);
+    struct ipc_message_t msg;
+    if (ipc_queue_pop_timeout_us(0, &msg)) {
+      DispatchIpc(&msg);
     }
   }
   
@@ -100,7 +100,7 @@ static void Core0LoopPicoW() {
 /**
  *  \brief Dispatch and execute IPC commands
  *  
- *  \param [in] param Payload of IPC message
+ *  \param [in] msg Pointer to IPC message
  *  
  *  \details Execute IPC command. Does not return until
  *  the command finishes.  
@@ -109,12 +109,11 @@ static void Core0LoopPicoW() {
  *  and no Apple program can access Uthernet II at the same time. So, it is
  *  ok to not serve Uthernet II  while executing the IPC command.
  *  
- *  For EnsureWifi, all network access will fail anyway if WIFI is not connected
+ *  For ReconnectWifi, all network access will fail anyway if WIFI is not connected
  *  So, it is also ok not to serve the Uthernet while execute IPCCMD_RECONNECTWIFI command.
  *  
  */
-static void DispatchIpc(const uint32_t param) {
-  struct IpcMsg* msg = (struct IpcMsg*)param;
+static void DispatchIpc(const struct ipc_message_t* msg) {
   switch(msg->command) {
     case IPCCMD_WIFITEST:
       TestWifi((TestResult_t*)msg->data);

@@ -141,10 +141,11 @@ static void Reconfig() {
 // Inform another core NTPClientEnabled flag may be changed.
 //
 static void InformCore0NtpClientEnabled() {
-  static struct IpcMsg msg;
+  struct ipc_message_t msg;
+  
   msg.command = IPCCMD_SETNTPENABLED;
   msg.data = (uint32_t)GetNTPClientEnabled();   //!=0 Enabled, =0 Disabled
-  multicore_fifo_push_timeout_us((uint32_t)&msg,10);
+  ipc_queue_push_timeout_us(&msg, 10);
 }
 
 
@@ -958,13 +959,13 @@ static void DoTestWifi() {
   memset(&testResult, 0 ,sizeof(TestResult_t));
   testResult.testCompleted = false;
   
-  static struct IpcMsg msg;
+  struct ipc_message_t msg;
   msg.command = IPCCMD_WIFITEST;
   msg.data = (uint32_t)&testResult;
   
   //Ask another core to do the test
   UDPTask_RequestAbortIfRunning();      //Abort if another network is running
-  multicore_fifo_push_timeout_us((uint32_t)&msg,10);
+  ipc_queue_push_timeout_us(&msg, 10);
 
   //wait until test completed or timeout
   absolute_time_t until = make_timeout_time_ms(TIMEOUT_MS);
@@ -1324,10 +1325,10 @@ static void DoTFTPRun() {
   
   //Step 5: Send IPC command to another core
   ++tftpCurrentTaskID;    //Get a new Task ID
-  static struct IpcMsg msg; //must be static since &msg is passed to another core
+  struct ipc_message_t msg; 
   msg.command = IPCCMD_TFTP;
   msg.data = tftpCurrentTaskID;
-  multicore_fifo_push_timeout_us((uint32_t)&msg,10);
+  ipc_queue_push_timeout_us(&msg,10);
   
   //Step 6: Wait until TFTP Task is running
   absolute_time_t until = make_timeout_time_ms(TIMEOUT_MS);

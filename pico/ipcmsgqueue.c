@@ -82,7 +82,7 @@ void ipc_queue_pop_blocking(struct ipc_message_t* dest) {
 }
 
 
-bool ipc_queue_pop_timeout_us(struct ipc_message_t *dest,const uint64_t timeout_us) {
+bool ipc_queue_pop_timeout_us(const uint64_t timeout_us, struct ipc_message_t *dest) {
   absolute_time_t end_time = make_timeout_time_us(timeout_us);
   while(ipc_queue_is_empty()) {
     tight_loop_contents();
