@@ -58,7 +58,7 @@ static void ReconnectWifi() {
  *  
  *  \param [in] ipcMsgData Payload of IPC Msg
  *  
- *  \details Read the note in ReconnectWifiIfDownBlocking() for more information
+ *  \details Read the note in ReconnectWifiIfDown_Blocking() for more information
  */
 void ReconnectWifi_IPC(const uint32_t ipcMsgData) {
   assert(get_core_num() == NATIVE_CORE);
@@ -77,10 +77,10 @@ void ReconnectWifi_IPC(const uint32_t ipcMsgData) {
  *  WIFI is connected.
  *  This function is blocking and may take a few tens of seconds to complete.
  */
-void ReconnectWifiIfDownBlocking() {
+void ReconnectWifiIfDown_Blocking() {
   //return if WIFI is currently up.
   if (IsWifiConnected()) {
-    TRACE_PRINTF("ReconnectWifiIfDownBlocking() WIFI is up. return immediately.\n");
+    TRACE_PRINTF("ReconnectWifiIfDown_Blocking() WIFI is up. return immediately.\n");
     return;
   }
   
@@ -104,7 +104,7 @@ void ReconnectWifiIfDownBlocking() {
     //If a UDPTask is being executed, another core is busy and will not serve the new IPC command
     //Don't proceed the IPC command. Simply give up and return
     if (IsUDPTaskRunning()) {
-      WARN_PRINTF("ReconnectWifiIfDownBlocking(): Another core is running a UDPTask. Skip the IPC command\n");
+      WARN_PRINTF("ReconnectWifiIfDown_Blocking(): Another core is running a UDPTask. Skip the IPC command\n");
       return;
     }
     
@@ -116,7 +116,7 @@ void ReconnectWifiIfDownBlocking() {
     msg.data = (uint32_t)&completed;  //Pointer to atomic_bool completed to indicate completion of the IPC command
     const bool pushed = multicore_fifo_push_timeout_us((uint32_t)&msg,10);
     if (!pushed) {
-      WARN_PRINTF("ReconnectWifiIfDownBlocking(): multicore FIFO is full. Skip the IPC command\n");
+      WARN_PRINTF("ReconnectWifiIfDown_Blocking(): multicore FIFO is full. Skip the IPC command\n");
       return;
     }
    
@@ -124,7 +124,7 @@ void ReconnectWifiIfDownBlocking() {
     while (completed == false) {
       tight_loop_contents();
     }   
-    TRACE_PRINTF("ReconnectWifiIfDownBlocking() completed.\n");
+    TRACE_PRINTF("ReconnectWifiIfDown_Blocking() completed.\n");
   }
 }
 

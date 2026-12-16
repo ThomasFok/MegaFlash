@@ -127,7 +127,7 @@ static void DispatchIpc(const uint32_t param) {
       break;
     case IPCCMD_SETNTPENABLED:;
       const bool ntpEnabled = (msg->data!=0);
-      if (ntpEnabled && !IsRTCRunning() && !IsWifiConnected()) ReconnectWifiIfDownBlocking();
+      if (ntpEnabled && !IsRTCRunning() && !IsWifiConnected()) ReconnectWifiIfDown_Blocking();
       StartNTPService(ntpEnabled);
       break;
     default:

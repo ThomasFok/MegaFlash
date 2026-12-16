@@ -962,7 +962,7 @@ void U2_Net_Init(u2_push_rx_fn push_rx, u2_push_rx_macraw_fn push_rx_macraw) {
 }
 
 int U2_BUS_RAM(U2_Net_OpenMacraw)(int i) {
-  ReconnectWifiIfDownBlocking();  //thomas+
+  ReconnectWifiIfDown_Blocking();  //thomas+
   
   if (i < 0 || i >= U2_NET_MAX_SOCKETS)
     return -1;
@@ -1260,7 +1260,7 @@ static struct udp_pcb *u2_udp_open(uint16_t local_port) {
 }
 
 int U2_Net_OpenUdp(int i, uint16_t local_port) {
-  ReconnectWifiIfDownBlocking();  //thomas+
+  ReconnectWifiIfDown_Blocking();  //thomas+
   
   if (i < 0 || i >= U2_NET_MAX_SOCKETS)
     return -1;
@@ -1308,7 +1308,7 @@ static u8_t u2_raw_recv(void *arg, struct raw_pcb *pcb, struct pbuf *p, const ip
 }
 
 int U2_Net_OpenIpraw(int i, uint8_t proto) {
-  ReconnectWifiIfDownBlocking();  //thomas+
+  ReconnectWifiIfDown_Blocking();  //thomas+
   
   if (i < 0 || i >= U2_NET_MAX_SOCKETS)
     return -1;
@@ -1389,7 +1389,7 @@ static void u2_reclaim_orphan_tcp(void) {
 }
 
 int U2_Net_OpenTcp(int i) {
-  ReconnectWifiIfDownBlocking();  //thomas+  
+  ReconnectWifiIfDown_Blocking();  //thomas+  
   
   if (i < 0 || i >= U2_NET_MAX_SOCKETS)
     return -1;

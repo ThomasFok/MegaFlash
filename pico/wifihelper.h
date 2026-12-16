@@ -7,7 +7,7 @@ extern "C" {
 
 
 
-void ReconnectWifiIfDownBlocking();
+void ReconnectWifiIfDown_Blocking();
 void ReconnectWifi_IPC(const uint32_t ipcMsgData);
 
 void lwip_net_access_init();
