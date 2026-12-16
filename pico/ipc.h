@@ -13,11 +13,6 @@ typedef enum {
 } IpcCmd;
 
 
-struct IpcMsg {
-  uint32_t command;
-  uint32_t data;
-};
-
 #ifdef __cplusplus
 }
 #endif
