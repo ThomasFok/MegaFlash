@@ -65,7 +65,6 @@ static void Core0LoopPico() {
 static void Core0LoopPicoW() {
   //Initialize CYW43 library and NTP Service
   InitWifiConnection(CYW43_COUNTRY_WORLDWIDE); 
-  InitNtpService();
   
   //Connect to WIFI if WIFI is configured
   if (IsSSIDConfigured()) {

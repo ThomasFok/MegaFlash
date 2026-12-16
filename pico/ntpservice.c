@@ -1,16 +1,12 @@
-//#include <stdatomic.h>
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
 #include "pico/async_context.h"
-//#include "pico/async_context_poll.h"
 #include "lwip/dns.h"
-//#include "lwip/ip_addr.h"
 #include "wificonnection.h"
 #include "userconfig.h"
 #include "rtc.h"
 #include "misc.h"
 #include "debug.h"
-//#include "uthernet2_net.h"
 
 /////////////////////////////////////////////////////////////////////
 //
@@ -64,14 +60,14 @@ typedef struct {
   bool runAgainUponFinish;
 } NTP_T;
 
-static NTP_T state;
+
 
 
 ///////////////////////////////////////////////////////////
 //
 //Function Prototypes
 //
-static void StartNTPUpdate();
+static void StartNTPUpdate(NTP_T *state);
 static void EndNTPUpdate(NTP_T *state, enum NtpResult result);
 static void SendNtpRequest(NTP_T *state);
 static void dns_callback(const char *hostname, const ip_addr_t *ipaddr, void *arg);
@@ -111,12 +107,14 @@ const char* GetNTPServerHostname() {
  *  
  *  \details Initialize state global variable
  */
+ #if 0 //REMOVE
 void InitNtpService() {
   state.ntpEnabled = false;
   state.running = false;
   state.runAgainUponFinish = false;
   state.pcb = NULL;
 }
+#endif
 
 /**
  *  \brief Start NTP Background Service
@@ -127,9 +125,12 @@ void InitNtpService() {
  *  is changed in user configuration.
  */
 void StartNTPService(const bool ntpEnabled) {
+  //Only one ongoing NTP update is allowed. We need only one state variable.
+  static NTP_T state = {0};
+  
   state.ntpEnabled = ntpEnabled;
   if (ntpEnabled) {
-    if (!state.running) StartNTPUpdate();
+    if (!state.running) StartNTPUpdate(&state);
     else state.runAgainUponFinish = true; //NTP update is running. Run again when the update completes
   } else {
     //NTP not enabled. Remove restart_worker
@@ -141,52 +142,54 @@ void StartNTPService(const bool ntpEnabled) {
 /**
  *  \brief Start NTP Update
  *  
+ *  \param [in] state pointer to state
+ *  
  *  \details This function is non-blocking. The NTP Update process is driven by async context worker and
  *  lwip callback function. When the NTP update finishes, it reschedules next update based on whether
  *  the update is successful or not.
  *  Start the process by DNS look up of NTP Server. lwip will call dns_callback with the lookup result
  */
-static void StartNTPUpdate() {
-  if (state.running || !state.ntpEnabled) {
+static void StartNTPUpdate(NTP_T *state) {
+  if (state->running || !state->ntpEnabled) {
     return;
   }
-  state.running = true;
-  state.runAgainUponFinish = false;
+  state->running = true;
+  state->runAgainUponFinish = false;
   TRACE_PRINTF("Starting NTP Update\n");
   
   //Connected to WIFI?
   if (!IsWifiConnected()) {
-    EndNTPUpdate(&state,NTP_FAILED);
+    EndNTPUpdate(state,NTP_FAILED);
     return;
   }
   
   //schedule timeout worker
-  state.timeout_worker.do_work = timeout_worker_fn;
-  state.timeout_worker.user_data = &state;
-  async_context_add_at_time_worker_in_ms(cyw43_arch_async_context(), &state.timeout_worker, NTP_TIMEOUT_MS);
+  state->timeout_worker.do_work = timeout_worker_fn;
+  state->timeout_worker.user_data = &state;
+  async_context_add_at_time_worker_in_ms(cyw43_arch_async_context(), &state->timeout_worker, NTP_TIMEOUT_MS);
   
   //
   // DNS Lookup
   //
   cyw43_arch_lwip_begin();
-  int err = dns_gethostbyname(GetNTPServerHostname(), &state.ntp_server_address, dns_callback, &state);
+  int err = dns_gethostbyname(GetNTPServerHostname(), &state->ntp_server_address, dns_callback, state);
   cyw43_arch_lwip_end();
   
   if (err == ERR_OK) {  //dns_gethostbyname() returns IP address immediately
-    TRACE_PRINTF("dns_gethostbyname() returns ERR_OK. resolved IP Address=%s\n",ipaddr_ntoa(&state.ntp_server_address));
-    SendNtpRequest(&state);   //Proceed to next step
+    TRACE_PRINTF("dns_gethostbyname() returns ERR_OK. resolved IP Address=%s\n",ipaddr_ntoa(&state->ntp_server_address));
+    SendNtpRequest(state);   //Proceed to next step
     return;
   }
   else if (err == ERR_ARG) { 
     //Invalid host. Error. Give up
     ERROR_PRINTF("StartNTPUpdate() dns_gethostbyname() returns INVALID_HOST\n");
-    EndNTPUpdate(&state, NTP_FAILED);    
+    EndNTPUpdate(state, NTP_FAILED);    
     return;
   } 
   else if (err != ERR_INPROGRESS) {
     //Other unexpected error. Give up
     ERROR_PRINTF("StartNTPUpdate() dns_gethostbyname() returns unexpected error code\n");
-    EndNTPUpdate(&state, NTP_FAILED);
+    EndNTPUpdate(state, NTP_FAILED);
     return;
   }
 }
@@ -346,6 +349,7 @@ static void EndNTPUpdate(NTP_T *state, enum NtpResult result) {
   if (state->ntpEnabled) {
     uint32_t next_update_in_ms = 0;
     state->restart_worker.do_work = restart_worker_fn;
+    state->restart_worker.user_data = &state;
 
     if (state->runAgainUponFinish) {
       state->runAgainUponFinish = false;
@@ -366,8 +370,9 @@ static void EndNTPUpdate(NTP_T *state, enum NtpResult result) {
  *  \details Call StartNtpUpdate() to restart the process
  */
 static void restart_worker_fn(__unused async_context_t *context, async_at_time_worker_t *worker){
+  NTP_T *state = (NTP_T*)worker->user_data; 
   TRACE_PRINTF("restart_worker_fn() calling StartNTPUpdate()\n");
-  StartNTPUpdate();
+  StartNTPUpdate(state);
 }
 
 

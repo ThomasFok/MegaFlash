@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-void InitNtpService();
+//void InitNtpService();
 void StartNTPService(const bool ntpEnabled);
 const char* GetNTPServerHostname();
 
