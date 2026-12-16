@@ -217,11 +217,12 @@ void __no_inline_not_in_flash_func(BusLoop)() {
       //
       // $C0C8-$C0CF
       //
-      
-      //Writing to $C0C8. For Uthernet II debug
+      #ifndef NDEBUG
+      //Call U2_NoteStage() when writing to $C0C8. For Uthernet II debug and logging
       if (addr == 8 && !isread) {
         U2_NoteStage(a2data);
       }
+      #endif
       
       //$C0C8 - $C0CF behave like RAM
       if (!isread) {

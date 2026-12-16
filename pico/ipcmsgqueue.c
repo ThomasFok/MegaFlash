@@ -9,6 +9,10 @@
 // too limited.  This ring queue replaces the fifo for sending commands
 // from core 1 (busloop/cmdhander) to core 0 (WIFI/network).
 //
+// The hardware FIFO can only send message to another CPU core. But
+// this software queue can send message between tasks and service on
+// the same core (core 1).
+//
 /////////////////////////////////////////////////////////////////////
 
 

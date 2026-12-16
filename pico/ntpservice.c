@@ -288,7 +288,7 @@ static void SendNtpRequest(NTP_T *state) {
 void udp_recv_callback(void *arg, struct udp_pcb *pcb, struct pbuf *pbuf, const ip_addr_t *remote_addr, u16_t remote_port){
   TRACE_PRINTF("udp_recv_callback()\n");
   NTP_T *state = (NTP_T*)arg;   
-  enum NtpResult result;
+  enum NtpResult result = NTP_FAILED;
   
   //Validate the packet
   uint8_t mode = pbuf_get_at(pbuf, 0) & 0x7;
