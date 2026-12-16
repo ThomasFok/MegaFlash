@@ -110,8 +110,131 @@ void __no_inline_not_in_flash_func(BusLoop)() {
   while(true) {
     //8-bit data from Apple + RnW Flag + 4-bit address from Apple
     const uint32_t busdata = GetAppleBusBlocking();
-    const uint32_t addr = busdata & 0b1111;     //Lower nibble of Apple Address
+    const uint32_t addr = busdata & 0b1111;       //Lower nibble of Apple Address
+    const uint32_t a2data = (busdata >>5) & 0xff; //8-bit data from Apple
+    const bool isread = (busdata & READFLAG)!=0;  //=true if 6502 is reading from Pico
 
+    if (addr <= 3) {
+      //
+      // $C0C0-$C0C3 MegaFlash Registers
+      //  
+      if (isread) {
+        //6502 is reading from us
+        switch(addr) {
+          case STATUSREG:
+            continue; //No need to update MegaFlsh Registers
+          case DATAREG:
+            //advance dataBufferIndex
+            if (dataBufferTransferMode==MODE_LINEAR) dataBufferIndex = (dataBufferIndex + 1) & DATABUFFERINDEXMASK; //loop around if end of buffer is reached
+            else dataBufferIndex = (dataBufferIndex&0x100)?(dataBufferIndex+1)&0xff:dataBufferIndex|0x100;
+            
+            registers.r[DATAREG] = dataBuffer[dataBufferIndex];
+            break;
+          case PARAMREG:
+            parameterBufferIndex = (parameterBufferIndex + 1) & PARAMBUFFERINDEXMASK; //loop around if end of buffer is reached
+            registers.r[PARAMREG] = parameterBuffer[parameterBufferIndex];
+            break;        
+          case IDREG: 
+            registers.r[IDREG] = ~registers.r[IDREG];  //Bitwise NOT
+            break;          
+        }
+      } else {
+        //6502 is writing to us
+        switch(addr) {
+          case CMDREG:
+            //Set Busy Flag
+            registers.r[STATUSREG] |= BUSYFLAG;
+            
+            //Send Busy Flag to PIO State Machine immediately
+            UpdateMegaFlashRegisters(0, registers.i32[0]);
+
+            //Execute the command
+            DoCommand(a2data);
+            
+            //Clear Busy Flag
+            registers.r[STATUSREG] &= ~BUSYFLAG;
+            break;
+          case DATAREG:
+            dataBuffer[dataBufferIndex] = a2data;
+            
+            //advance dataBufferIndex
+            if (dataBufferTransferMode==MODE_LINEAR) dataBufferIndex = (dataBufferIndex + 1) & DATABUFFERINDEXMASK; //loop around if end of buffer is reached
+            else dataBufferIndex = (dataBufferIndex&0x100)?(dataBufferIndex+1)&0xff:dataBufferIndex|0x100;
+            
+            registers.r[DATAREG] = dataBuffer[dataBufferIndex];
+            break;
+          case PARAMREG:
+            parameterBuffer[parameterBufferIndex] = a2data;
+            parameterBufferIndex = (parameterBufferIndex + 1) & PARAMBUFFERINDEXMASK;
+            registers.r[PARAMREG] = parameterBuffer[parameterBufferIndex];
+            break;      
+          case IDREG:
+            break;    //Do nothing. IDREG is not writable.
+        } 
+      } 
+      
+      //Send $C0C0-$C0C3 to PIO
+      UpdateMegaFlashRegisters(0,registers.i32[0]);
+    } 
+    else if (addr <=  7) {
+      //
+      // $C0C4-$C0C7 Uthernet II
+      //  
+#if U2_BUS_AUDIT
+      u2_ba_cyc_t ba_c;
+      U2_BaBegin(&ba_c, u2_data_address);
+#endif
+      //Pass to Uthernet II module
+      uint8_t u2_read_byte;
+      U2_HandleBusAccess(busdata, &u2_read_byte);
+#if U2_BUS_AUDIT
+      U2_BaHandlerDone(&ba_c);
+#endif
+
+      //
+      //Update Uthernet II registers
+      //
+
+      //mode register $C0C4
+      registers.r[4] = u2_mode_register;
+      
+      //address registers $C0C5-$C0C6
+      const uint16_t adr = u2_data_address;
+      registers.r[5] = adr>>8;       //high byte
+      registers.r[6] = (uint8_t)adr; //low byte
+      
+      //data register $C0C7
+      registers.r[7] = U2_PeekDataPort();
+      
+      //Send $C0C4-$C0C7 to PIO
+      UpdateMegaFlashRegisters(1,registers.i32[1]);
+
+#if U2_BUS_AUDIT
+      U2_BaEnd(&ba_c, busdata, (busdata & READFLAG) ? u2_read_byte : (uint8_t)0, chunk, adr, u2_mode_register);
+#endif
+    }
+    else {
+      //
+      // $C0C8-$C0CF
+      //
+      
+      //Writing to $C0C8. For Uthernet II debug
+      if (addr == 8 && !isread) {
+        U2_NoteStage(a2data);
+      }
+      
+      //$C0C8 - $C0CF behave like RAM
+      if (!isread) registers.r[addr]=a2data;
+      
+      //Send $C0C8-$C0CF to PIO
+      UpdateMegaFlashRegisters(2,registers.i32[2]);
+      UpdateMegaFlashRegisters(3,registers.i32[3]); 
+    }
+  }//while  
+}
+
+
+#if 0  //To be removed
     /* $C0C4-$C0C7 are the W5100. One store publishes mode, address, and the
      * next data byte. Falling through would rewrite every PIO chunk. */
     if (addr >= U2_C0X_OFFSET && addr <= U2_C0X_LAST) {
@@ -151,86 +274,6 @@ void __no_inline_not_in_flash_func(BusLoop)() {
       continue;
     }
 
-    if (addr == 8 && !(busdata & READFLAG)) {
-      U2_NoteStage((uint8_t)((busdata >> 5) & 0xffu));
-      continue;
-    }
-
-    if (busdata & READFLAG) {
-      //
-      //6502 is reading from us
-      //
-      switch(addr) {
-        case STATUSREG:
-          continue; //No need to update MegaFlsh Registers
-        case DATAREG:
-          //advance dataBufferIndex
-          if (dataBufferTransferMode==MODE_LINEAR) dataBufferIndex = (dataBufferIndex + 1) & DATABUFFERINDEXMASK; //loop around if end of buffer is reached
-          else dataBufferIndex = (dataBufferIndex&0x100)?(dataBufferIndex+1)&0xff:dataBufferIndex|0x100;
-          
-          registers.r[DATAREG] = dataBuffer[dataBufferIndex];
-          break;
-        case PARAMREG:
-          parameterBufferIndex = (parameterBufferIndex + 1) & PARAMBUFFERINDEXMASK; //loop around if end of buffer is reached
-          registers.r[PARAMREG] = parameterBuffer[parameterBufferIndex];
-          break;        
-        case IDREG: 
-          registers.r[IDREG] = ~registers.r[IDREG];  //Bitwise NOT
-          break;          
-        default:
-          continue; //No need to update MegaFlash Registers if reading other addresses
-      }
-      
-    } else {
-        //
-        //6502 is writing to us
-        //
-        const uint32_t data = (busdata >>5) & 0xff; //8-bit data from Apple
-        
-        switch(addr) {
-          case CMDREG:
-            //Set Busy Flag
-            registers.r[STATUSREG] |= BUSYFLAG;
-            
-            //Send Busy Flag to PIO State Machine immediately
-            UpdateMegaFlashRegisters(0, registers.i32[0]);
-
-            //Execute the command
-            DoCommand(data);
-            
-            //Clear Busy Flag
-            registers.r[STATUSREG] &= ~BUSYFLAG;
-            break;
-          case DATAREG:
-            dataBuffer[dataBufferIndex] = data;
-            
-            //advance dataBufferIndex
-            if (dataBufferTransferMode==MODE_LINEAR) dataBufferIndex = (dataBufferIndex + 1) & DATABUFFERINDEXMASK; //loop around if end of buffer is reached
-            else dataBufferIndex = (dataBufferIndex&0x100)?(dataBufferIndex+1)&0xff:dataBufferIndex|0x100;
-            
-            registers.r[DATAREG] = dataBuffer[dataBufferIndex];
-            break;
-          case PARAMREG:
-            parameterBuffer[parameterBufferIndex] = data;
-            parameterBufferIndex = (parameterBufferIndex + 1) & PARAMBUFFERINDEXMASK;
-            registers.r[PARAMREG] = parameterBuffer[parameterBufferIndex];
-            break;      
-          case IDREG:
-            break;    //Do nothing. IDREG is not writable.
-          default:
-            //$C0C4-$C0CF behave like RAM
-            registers.r[addr]=data;
-            break;
-      } 
-    } 
-    
-    //Update MegaFlash I/O registers
-    UpdateMegaFlashRegisters(0,registers.i32[0]);
-    UpdateMegaFlashRegisters(1,registers.i32[1]);
-    UpdateMegaFlashRegisters(2,registers.i32[2]);
-    UpdateMegaFlashRegisters(3,registers.i32[3]);    
-  }//while  
-}
 
 
-
+#endif
