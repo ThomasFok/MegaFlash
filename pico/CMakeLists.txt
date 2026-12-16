@@ -21,6 +21,7 @@ pico_sdk_init()
 add_executable(${CMAKE_PROJECT_NAME}
     main.c
     core0loop.c
+		ipcmsgqueue.c
     a2bus.c
     busloop.c
     cmdhandler.c

@@ -17,6 +17,7 @@
 #include "formatter.h"
 #include "fpu.h"
 #include "ipc.h"
+#include "ipcmsgqueue.h"
 #include "network.h"
 #include "tftpstate.h"
 
