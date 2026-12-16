@@ -224,17 +224,19 @@ void __no_inline_not_in_flash_func(BusLoop)() {
       }
       
       //$C0C8 - $C0CF behave like RAM
-      if (!isread) registers.r[addr]=a2data;
+      if (!isread) {
+        registers.r[addr]=a2data;
       
-      //Send $C0C8-$C0CF to PIO
-      UpdateMegaFlashRegisters(2,registers.i32[2]);
-      UpdateMegaFlashRegisters(3,registers.i32[3]); 
+        //Send $C0C8-$C0CF to PIO
+        UpdateMegaFlashRegisters(2,registers.i32[2]);
+        UpdateMegaFlashRegisters(3,registers.i32[3]);
+      }        
     }
   }//while  
 }
 
 
-#if 0  //To be removed
+#if 0  //To be removed  REMOVE
     /* $C0C4-$C0C7 are the W5100. One store publishes mode, address, and the
      * next data byte. Falling through would rewrite every PIO chunk. */
     if (addr >= U2_C0X_OFFSET && addr <= U2_C0X_LAST) {

@@ -336,8 +336,8 @@ const char* GetWPAKey() {
 void CopyWifiAuthentication(char* ssid_buf, char* wpakey_buf) {
   assert(critical_section_is_initialized(&cs_wifi_authentication));
   critical_section_enter_blocking(&cs_wifi_authentication);  
-  strcpy(ssid_buf,pConfig->wifi_ssid);
-  strcpy(wpakey_buf,pConfig->wifi_wpakey);
+  if (ssid_buf  != NULL) strcpy(ssid_buf,pConfig->wifi_ssid);
+  if (wpakey_buf!= NULL) strcpy(wpakey_buf,pConfig->wifi_wpakey);
   critical_section_exit(&cs_wifi_authentication);  
 }
 
