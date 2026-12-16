@@ -111,7 +111,7 @@ const char* GetNTPServerHostname() {
 void InitNtpService() {
   state.ntpEnabled = false;
   state.running = false;
-  state.runAgainUponFinish = false;
+  //state.runAgainUponFinish = false;
   state.pcb = NULL;
 }
 #endif
@@ -126,12 +126,17 @@ void InitNtpService() {
  */
 void StartNTPService(const bool ntpEnabled) {
   //Only one ongoing NTP update is allowed. We need only one state variable.
-  static NTP_T state = {0};
+  static NTP_T state = { .ntpEnabled = false, .running = false, .pcb = NULL};
+  
+  //Do noting if ntpEnabled has not changed.
+  if (ntpEnabled == state.ntpEnabled) {
+    return;
+  }
   
   state.ntpEnabled = ntpEnabled;
   if (ntpEnabled) {
+    //From disabled to enabled
     if (!state.running) StartNTPUpdate(&state);
-    else state.runAgainUponFinish = true; //NTP update is running. Run again when the update completes
   } else {
     //NTP not enabled. Remove restart_worker
     INFO_PRINTF("StartNTPService() Removing restart_worker\n");
@@ -153,8 +158,8 @@ static void StartNTPUpdate(NTP_T *state) {
   if (state->running || !state->ntpEnabled) {
     return;
   }
+  
   state->running = true;
-  state->runAgainUponFinish = false;
   TRACE_PRINTF("Starting NTP Update\n");
   
   //Connected to WIFI?
@@ -347,16 +352,10 @@ static void EndNTPUpdate(NTP_T *state, enum NtpResult result) {
   //schedule next NTP Update if NTP is enabled
   //
   if (state->ntpEnabled) {
-    uint32_t next_update_in_ms = 0;
     state->restart_worker.do_work = restart_worker_fn;
     state->restart_worker.user_data = &state;
+    const uint32_t next_update_in_ms = (result == NTP_SUCCESS) ? NEXTUPDATE_SUCCESS_IN_MS : NEXTUPDATE_FAILED_IN_MS;
 
-    if (state->runAgainUponFinish) {
-      state->runAgainUponFinish = false;
-      next_update_in_ms = 10; //run again in 10ms
-    } else {
-      next_update_in_ms = (result == NTP_SUCCESS) ? NEXTUPDATE_SUCCESS_IN_MS : NEXTUPDATE_FAILED_IN_MS;
-    }
     async_context_add_at_time_worker_in_ms(cyw43_arch_async_context(), &state->restart_worker, next_update_in_ms);    
   }
 }
