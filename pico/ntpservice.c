@@ -161,7 +161,7 @@ static void StartNTPUpdate(NTP_T *state) {
   
   state->running = true;
   TRACE_PRINTF("Starting NTP Update\n");
-  
+
   //Connected to WIFI?
   if (!IsWifiConnected()) {
     EndNTPUpdate(state,NTP_FAILED);
@@ -170,7 +170,7 @@ static void StartNTPUpdate(NTP_T *state) {
   
   //schedule timeout worker
   state->timeout_worker.do_work = timeout_worker_fn;
-  state->timeout_worker.user_data = &state;
+  state->timeout_worker.user_data = state;
   async_context_add_at_time_worker_in_ms(cyw43_arch_async_context(), &state->timeout_worker, NTP_TIMEOUT_MS);
   
   //
@@ -353,7 +353,7 @@ static void EndNTPUpdate(NTP_T *state, enum NtpResult result) {
   //
   if (state->ntpEnabled) {
     state->restart_worker.do_work = restart_worker_fn;
-    state->restart_worker.user_data = &state;
+    state->restart_worker.user_data = state;
     const uint32_t next_update_in_ms = (result == NTP_SUCCESS) ? NEXTUPDATE_SUCCESS_IN_MS : NEXTUPDATE_FAILED_IN_MS;
 
     async_context_add_at_time_worker_in_ms(cyw43_arch_async_context(), &state->restart_worker, next_update_in_ms);    
