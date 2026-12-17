@@ -36,7 +36,7 @@ void RequestAbortOngoingWifiConnection();
 enum WifiConnectionError ConnectToWifiBlocking(const enum WifiConnectionRetry retry);
 
 void ResetWifiConnectionPoll();
-void WifiConnectionPollBlocking();
+void WifiConnectionPoll_Blocking();
 
 
 #ifdef __cplusplus

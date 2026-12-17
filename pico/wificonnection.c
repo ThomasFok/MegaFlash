@@ -495,7 +495,7 @@ static void AddStatusMonitorWorker(async_context_t *context) {
 
 /////////////////////////////////////////////////////////////////////
 //
-// WifiConnectionPollBlocking()
+// WifiConnectionPoll_Blocking()
 //
 // Called by core 0 main loop to check if WIFI is connected.
 // If disconnected, it tries to reconnect to WIFI.
@@ -530,11 +530,11 @@ static uint32_t GetDelayBetweenRetry_ms() {
 static void ScheduleNextRun() {
   const uint32_t delay_ms = GetDelayBetweenRetry_ms();
   nextRunAt = make_timeout_time_ms(delay_ms);
-  TRACE_PRINTF("Schedule Next WifiConnectionPollBlocking() after %dms\n", delay_ms);
+  TRACE_PRINTF("Schedule Next WifiConnectionPoll_Blocking() after %dms\n", delay_ms);
 }
 
 /**
- *  \brief Reset variables associated WifiConnectionPollBlocking()
+ *  \brief Reset variables associated WifiConnectionPoll_Blocking()
  *  
  *  \details Should be called when WIFI is connected successfuly to reset retryCount to 0.
  */
@@ -549,8 +549,8 @@ void ResetWifiConnectionPoll() {
  *  \details Should be called in main loop of core 0. WIFI connection attempt may take 20 seconds
  *  So, this is a blocking call and should not be called in async context worker function.
  */
-void WifiConnectionPollBlocking() {
-  //First call to WifiConnectionPollBlocking()
+void WifiConnectionPoll_Blocking() {
+  //First call to WifiConnectionPoll_Blocking()
   //Call ResetWifiConnectionPoll() to schedule the next run time
   if (nextRunAt == 0) {
     ResetWifiConnectionPoll();
@@ -572,7 +572,7 @@ void WifiConnectionPollBlocking() {
     retryCount = 0; //make sure retryCount is reset to 0.
   } else {
     //WIFI Disconnected. Try to reconnect to WIFI
-    DEBUG_PRINTF("WifiConnectionPollBlocking() Disconnected. Try to reconnect retryCount=%d\n",retryCount);
+    DEBUG_PRINTF("WifiConnectionPoll_Blocking() Disconnected. Try to reconnect retryCount=%d\n",retryCount);
     enum WifiConnectionError result = ConnectToWifiBlocking(WIFICONN_NORETRY);
     
     if (result != ERR_NONE) {

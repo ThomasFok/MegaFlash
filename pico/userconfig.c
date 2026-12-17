@@ -1,7 +1,6 @@
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
 #include "hardware/flash.h"
-#include "hardware/sync.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>

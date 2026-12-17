@@ -77,16 +77,16 @@ static void Core0LoopPicoW() {
   //Start NTP Service
   StartNTPService(GetNTPClientEnabled());
   
-  //Serve Uthernet II and IPC commands from another core
+  //Run a tight loop to do all kinds of tasks/works.
   while(true) {
     //Uthernet II
     U2_Net_Poll();
     U2_MonPollFlush();  //For debug. No-op in release build
     
     //WIFI Connection
-    WifiConnectionPollBlocking();
+    WifiConnectionPoll_Blocking();
     
-    //IPC Command from another core
+    //IPC Commands
     struct ipc_message_t msg;
     if (ipc_queue_pop_timeout_us(0, &msg)) {
       DispatchIpc(&msg);

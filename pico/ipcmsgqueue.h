@@ -13,7 +13,7 @@ struct ipc_message_t {
 	uint32_t data;
 };
 
-void ipc_queue_push_blocking(const struct ipc_message_t* src);
+void InitIpcMsgQueue();
 bool ipc_queue_push_timeout_us(const struct ipc_message_t *src,const uint64_t timeout_us);
 void ipc_queue_pop_blocking(struct ipc_message_t* dest);
 bool ipc_queue_pop_timeout_us(const uint64_t timeout_us, struct ipc_message_t *dest);
