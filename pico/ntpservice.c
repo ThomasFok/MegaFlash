@@ -138,22 +138,23 @@ void InitNtpService() {
  *  is changed in user configuration.
  */
 void StartNTPService(const bool ntpEnabled) {
-  //Only one ongoing NTP update is allowed. We need only one state variable.
-  static NTP_T state = { .ntpEnabled = false, .running = false, .pcb = NULL, .runid=0};
+  //Only one ongoing NTP update is allowed. We need only one instance of NTP_T.
+  static NTP_T stateInstance = { .ntpEnabled = false, .running = false, .pcb = NULL, .runid=0};
+  NTP_T* state = &stateInstance;
   
   //Do noting if ntpEnabled has not changed.
-  if (ntpEnabled == state.ntpEnabled) {
+  if (ntpEnabled == state->ntpEnabled) {
     return;
   }
   
-  state.ntpEnabled = ntpEnabled;
+  state->ntpEnabled = ntpEnabled;
   if (ntpEnabled) {
     //Changed from disabled to enabled
-    if (!state.running) StartNTPUpdate(&state);
+    if (!state->running) StartNTPUpdate(state);
   } else {
     //NTP not enabled. Remove restart_worker
     INFO_PRINTF("StartNTPService() Removing restart_worker\n");
-    async_context_remove_at_time_worker(cyw43_arch_async_context(), &state.restart_worker);
+    async_context_remove_at_time_worker(cyw43_arch_async_context(), &state->restart_worker);
   }
 }
 
