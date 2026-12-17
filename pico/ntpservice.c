@@ -84,7 +84,7 @@ static void StartNTPUpdate(NTP_T *state);
 static void EndNTPUpdate(NTP_T *state, enum NtpResult result);
 static void SendNtpRequest(NTP_T *state);
 static void dns_callback(const char *hostname, const ip_addr_t *ipaddr, void *arg);
-void udp_recv_callback(void *arg, struct udp_pcb *pcb, struct pbuf *pbuf, const ip_addr_t *remote_addr, u16_t remote_port);
+static void udp_recv_callback(void *arg, struct udp_pcb *pcb, struct pbuf *pbuf, const ip_addr_t *remote_addr, u16_t remote_port);
 static void restart_worker_fn(__unused async_context_t *context, async_at_time_worker_t *worker);
 static void timeout_worker_fn(__unused async_context_t *context, async_at_time_worker_t *worker);
 
@@ -245,7 +245,8 @@ static void dns_callback(const char *hostname, const ip_addr_t *ipaddr, void *ar
   TRACE_PRINTF("dns_callback() invoked\n");
   NTP_T *state = (NTP_T*)arg; 
   
-  if (state->dns_runid!=state->runid) {
+  //Validate dns_runid
+  if (state->dns_runid != state->runid) {
     WARN_PRINTF("dns_callback() dns_runid not match. Ignore the callback()\n");
     return;
   }
@@ -255,7 +256,7 @@ static void dns_callback(const char *hostname, const ip_addr_t *ipaddr, void *ar
     state->ntp_server_address = *ipaddr;
     SendNtpRequest(state);
   } else {
-    //ERROR, Invalid Host
+    //ERROR, Invalid Host or DNS failed
     EndNTPUpdate(state,NTP_FAILED);
   }
 }
@@ -281,7 +282,7 @@ static void SendNtpRequest(NTP_T *state) {
   uint8_t payload[NTP_MSG_LEN] = {};  //set all elements to 0
   payload[0] = 0x23;  //0x1b for version 3, 0x23 for version 4
   
-  //Send it
+  //Send UDP to server and wait for reply
   state->udp_runid = state->runid;
   cyw43_arch_lwip_begin();
   struct pbuf *pbuf = pbuf_alloc(PBUF_TRANSPORT, NTP_MSG_LEN, PBUF_RAM);
@@ -305,12 +306,12 @@ static void SendNtpRequest(NTP_T *state) {
  *  \details Validate the payload. If it is valid, set the RTC and call EndNTPUpdate().
  *  Otherwise, call EndNTPUpdate() to clean up
  */
-void udp_recv_callback(void *arg, struct udp_pcb *pcb, struct pbuf *pbuf, const ip_addr_t *remote_addr, u16_t remote_port){
+static void udp_recv_callback(void *arg, struct udp_pcb *pcb, struct pbuf *pbuf, const ip_addr_t *remote_addr, u16_t remote_port){
   TRACE_PRINTF("udp_recv_callback()\n");
   NTP_T *state = (NTP_T*)arg;   
   enum NtpResult result = NTP_FAILED;
   
-  //validate udp_runid
+  //Validate udp_runid
   if (state->udp_runid != state->runid) {
     WARN_PRINTF("udp_recv_callback() udp_runid not match. Ignore the callback()\n");
     pbuf_free(pbuf);
@@ -318,8 +319,8 @@ void udp_recv_callback(void *arg, struct udp_pcb *pcb, struct pbuf *pbuf, const 
   }
   
   //Validate the packet
-  uint8_t mode = pbuf_get_at(pbuf, 0) & 0x7;
-  uint8_t stratum = pbuf_get_at(pbuf, 1);
+  const uint8_t mode = pbuf_get_at(pbuf, 0) & 0x7;
+  const uint8_t stratum = pbuf_get_at(pbuf, 1);
 
   if (ip_addr_cmp(remote_addr,&state->ntp_server_address) &&
       remote_port == NTP_PORT &&
