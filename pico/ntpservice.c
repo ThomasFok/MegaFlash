@@ -21,6 +21,20 @@
 //
 /////////////////////////////////////////////////////////////////////
 
+/*
+Note about runid:
+dns_callback() or udp_recv_callback() may be called after timeout has occured. 
+In this case, the callback function should ignore the callback and NOT call EndNTPUpdate().
+Otherwise, EndNTPUpdate() is called more than once for one NTP update. Although it should not
+cause serious problem. This situation can be avoided.
+
+Let say current value of runid is 5 and NTP Update is started. When DNS query is performed,
+the value of runid is copied to dns_runid. Under normal situation, when the callback
+is invoked, dns_runid should match runid and dns_callback() should proceed normally.
+When timeout occurs and EndNTPUpdate() is called, it increases runid by one (i.e. = 6). 
+If the dns_callback() is invoked afterward, the dns_runid and runid does not match. 
+dns_callback() can simply ignore the call. Same handling for udp_recv_callback().
+*/
 
 #define NTP_MSG_LEN 48
 #define NTP_PORT 123
@@ -44,8 +58,6 @@ enum NtpResult {
   NTP_SUCCESS
 };
 
-
-
 ///////////////////////////////////////////////////////////
 //
 //Global Variables
@@ -55,12 +67,13 @@ typedef struct {
   async_at_time_worker_t restart_worker;
   struct udp_pcb* pcb;
   ip_addr_t ntp_server_address;
+  uint8_t runid;
+  uint8_t dns_runid;
+  uint8_t udp_runid;
   bool ntpEnabled;
   bool running;
   bool runAgainUponFinish;
 } NTP_T;
-
-
 
 
 ///////////////////////////////////////////////////////////
@@ -126,7 +139,7 @@ void InitNtpService() {
  */
 void StartNTPService(const bool ntpEnabled) {
   //Only one ongoing NTP update is allowed. We need only one state variable.
-  static NTP_T state = { .ntpEnabled = false, .running = false, .pcb = NULL};
+  static NTP_T state = { .ntpEnabled = false, .running = false, .pcb = NULL, .runid=0};
   
   //Do noting if ntpEnabled has not changed.
   if (ntpEnabled == state.ntpEnabled) {
@@ -135,7 +148,7 @@ void StartNTPService(const bool ntpEnabled) {
   
   state.ntpEnabled = ntpEnabled;
   if (ntpEnabled) {
-    //From disabled to enabled
+    //Changed from disabled to enabled
     if (!state.running) StartNTPUpdate(&state);
   } else {
     //NTP not enabled. Remove restart_worker
@@ -176,6 +189,7 @@ static void StartNTPUpdate(NTP_T *state) {
   //
   // DNS Lookup
   //
+  state->dns_runid = state->runid;
   cyw43_arch_lwip_begin();
   int err = dns_gethostbyname(GetNTPServerHostname(), &state->ntp_server_address, dns_callback, state);
   cyw43_arch_lwip_end();
@@ -230,6 +244,11 @@ static void timeout_worker_fn(__unused async_context_t *context, async_at_time_w
 static void dns_callback(const char *hostname, const ip_addr_t *ipaddr, void *arg){
   TRACE_PRINTF("dns_callback() invoked\n");
   NTP_T *state = (NTP_T*)arg; 
+  
+  if (state->dns_runid!=state->runid) {
+    WARN_PRINTF("dns_callback() dns_runid not match. Ignore the callback()\n");
+    return;
+  }
 
   if (ipaddr!=NULL) {
     TRACE_PRINTF("dns resolved: server ip addr=%s\n",ipaddr_ntoa(ipaddr));
@@ -263,6 +282,7 @@ static void SendNtpRequest(NTP_T *state) {
   payload[0] = 0x23;  //0x1b for version 3, 0x23 for version 4
   
   //Send it
+  state->udp_runid = state->runid;
   cyw43_arch_lwip_begin();
   struct pbuf *pbuf = pbuf_alloc(PBUF_TRANSPORT, NTP_MSG_LEN, PBUF_RAM);
   pbuf_take(pbuf,payload,NTP_MSG_LEN);  //Copy payload into pbuf
@@ -289,6 +309,13 @@ void udp_recv_callback(void *arg, struct udp_pcb *pcb, struct pbuf *pbuf, const 
   TRACE_PRINTF("udp_recv_callback()\n");
   NTP_T *state = (NTP_T*)arg;   
   enum NtpResult result = NTP_FAILED;
+  
+  //validate udp_runid
+  if (state->udp_runid != state->runid) {
+    WARN_PRINTF("udp_recv_callback() udp_runid not match. Ignore the callback()\n");
+    pbuf_free(pbuf);
+    return;
+  }
   
   //Validate the packet
   uint8_t mode = pbuf_get_at(pbuf, 0) & 0x7;
@@ -336,6 +363,9 @@ void udp_recv_callback(void *arg, struct udp_pcb *pcb, struct pbuf *pbuf, const 
 static void EndNTPUpdate(NTP_T *state, enum NtpResult result) {
   TRACE_PRINTF("EndNTPUpdate() result = %d (1=SUCCESS)\n",result);
   state->running = false;
+  ++state->runid; //advance runid to indicate end of current run.
+                  //If udp_recv() or dns_callback() from previous run is invoked,
+                  //the runid does not match and the callback function will not proceed.
   
   //remove timeout worker
   async_context_remove_at_time_worker(cyw43_arch_async_context(), &state->timeout_worker);
