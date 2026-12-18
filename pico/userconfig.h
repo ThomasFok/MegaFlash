@@ -80,6 +80,7 @@ typedef struct {
 const char* GetSSID();
 const char* GetWPAKey();
 void CopyWifiAuthentication(char* ssid_buf, char* wpakey_buf);
+int SSID_strcmp(const char* str);
 bool IsSSIDConfigured();
 uint8_t GetConfigByte1();
 uint8_t GetConfigByte2();

@@ -340,6 +340,24 @@ void CopyWifiAuthentication(char* ssid_buf, char* wpakey_buf) {
   critical_section_exit(&cs_wifi_authentication);  
 }
 
+/**
+ *  \brief Compare parameter str with SSID in user config in thread-safe manner
+ *  
+ *  \param [in] str String to be compared
+ *  \return same as strcmp()
+ *  
+ *  \details The critical section ensure the SSID string in
+ *  user config cannot be modified during execution of strcmp.
+ */
+int SSID_strcmp(const char* str) {
+  assert(str);
+  assert(critical_section_is_initialized(&cs_wifi_authentication));
+  critical_section_enter_blocking(&cs_wifi_authentication);  
+  int result = strcmp(str,pConfig->wifi_ssid);
+  critical_section_exit(&cs_wifi_authentication);
+  return result;  
+}
+
 bool IsSSIDConfigured() {
   return pConfig->wifi_ssid[0]!='\0';
 }
