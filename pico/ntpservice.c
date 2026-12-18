@@ -7,6 +7,7 @@
 #include "rtc.h"
 #include "misc.h"
 #include "debug.h"
+#include "ipc.h"
 
 /////////////////////////////////////////////////////////////////////
 //
@@ -76,10 +77,14 @@ typedef struct {
 } NTP_T;
 
 
+//Only one ongoing NTP update is allowed. We need only one instance of NTP_T.
+static NTP_T stateInstance = { .ntpEnabled = false, .running = false, .pcb = NULL, .runid=0};
+
 ///////////////////////////////////////////////////////////
 //
 //Function Prototypes
 //
+static void HandleNtpEnabledFlagChanged(NTP_T *state, const bool newNtpEnabledFlag);
 static void StartNTPUpdate(NTP_T *state);
 static void EndNTPUpdate(NTP_T *state, enum NtpResult result);
 static void SendNtpRequest(NTP_T *state);
@@ -115,40 +120,63 @@ const char* GetNTPServerHostname() {
 }
 
 
-/**
+ /**
  *  \brief Initialize NTP Service
  *  
- *  \details Initialize state global variable
+ *  \param [in] ntpEnabled ntpEnabled Flag
+ *  
+ *  \details More details
  */
- #if 0 //REMOVE
-void InitNtpService() {
-  state.ntpEnabled = false;
-  state.running = false;
-  //state.runAgainUponFinish = false;
-  state.pcb = NULL;
+void InitNtpService(const bool ntpEnabled) {
+  NTP_T* state = &stateInstance;
+  HandleNtpEnabledFlagChanged(state, ntpEnabled);
 }
-#endif
 
 /**
- *  \brief Start NTP Background Service
+ *  \brief NTP Service Event Handler
  *  
- *  \param [in] ntpEnabled NTP enabled flag
+ *  \param [in] event event id
+ *  \param [in] event_data associated data for the event
  *  
- *  \details This function is called at startup and when NTP Client Enable flag
- *  is changed in user configuration.
+ *  \details If WIFI is just connected but RTC is not running, try to start NTP Update immediately.
+ *  If NtpEnabled flag is changed, call HandleNtpEnabledFlagChanged();
  */
-void StartNTPService(const bool ntpEnabled) {
-  //Only one ongoing NTP update is allowed. We need only one instance of NTP_T.
-  static NTP_T stateInstance = { .ntpEnabled = false, .running = false, .pcb = NULL, .runid=0};
+void NtpServiceEventHandler(const uint32_t event, const uint32_t event_data) {
   NTP_T* state = &stateInstance;
   
+  switch(event) {
+    case EVENT_JUST_CONNECTED:
+      if (state->ntpEnabled && !IsRTCRunning() && !state->running) {
+        //start NTP update now
+        async_context_remove_at_time_worker(cyw43_arch_async_context(), &state->restart_worker);
+        StartNTPUpdate(state);
+      }
+      break;
+    case EVENT_NTPENABLED_CHANGED:;
+      const bool newNtpEnabled = (event_data!=0);
+      HandleNtpEnabledFlagChanged(state, newNtpEnabled);
+      break;
+  }
+}
+
+/**
+ *  \brief Handle EVENT_NTPENABLED_CHANGED event
+ *  
+ *  \param [in] newNtpEnabledFlag New NTP enabled flag
+ *  
+ *  \details If the flag changes from disabled to enabled. It starts NTP Update
+ *  If the flag changes from enabled to disabled. It stops all future update by
+ *  removing restart_worker.
+ */
+static void HandleNtpEnabledFlagChanged(NTP_T *state, const bool newNtpEnabledFlag) {
+  
   //Do noting if ntpEnabled has not changed.
-  if (ntpEnabled == state->ntpEnabled) {
+  if (newNtpEnabledFlag == state->ntpEnabled) {
     return;
   }
   
-  state->ntpEnabled = ntpEnabled;
-  if (ntpEnabled) {
+  state->ntpEnabled = newNtpEnabledFlag;
+  if (newNtpEnabledFlag) {
     //Changed from disabled to enabled
     if (!state->running) StartNTPUpdate(state);
   } else {
@@ -178,6 +206,7 @@ static void StartNTPUpdate(NTP_T *state) {
 
   //Connected to WIFI?
   if (!IsWifiConnected()) {
+    TRACE_PRINTF("NTP: WIFI not connected\n");
     EndNTPUpdate(state,NTP_FAILED);
     return;
   }
@@ -388,6 +417,7 @@ static void EndNTPUpdate(NTP_T *state, enum NtpResult result) {
     state->restart_worker.user_data = state;
     const uint32_t next_update_in_ms = (result == NTP_SUCCESS) ? NEXTUPDATE_SUCCESS_IN_MS : NEXTUPDATE_FAILED_IN_MS;
 
+    TRACE_PRINTF("Reschedule next NTP update in %dms\n", next_update_in_ms);
     async_context_add_at_time_worker_in_ms(cyw43_arch_async_context(), &state->restart_worker, next_update_in_ms);    
   }
 }

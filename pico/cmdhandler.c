@@ -143,7 +143,7 @@ static void Reconfig() {
 static void InformCore0NtpClientEnabled() {
   struct ipc_message_t msg;
   
-  msg.command = IPCCMD_SETNTPENABLED;
+  msg.command = EVENT_NTPENABLED_CHANGED;
   msg.data = (uint32_t)GetNTPClientEnabled();   //!=0 Enabled, =0 Disabled
   ipc_queue_push_timeout_us(&msg, 10);
 }

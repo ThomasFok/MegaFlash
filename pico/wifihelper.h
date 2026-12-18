@@ -1,11 +1,11 @@
-#ifndef _U2_HELPER_H
-#define _U2_HELPER_H
+#ifndef _WIFI_HELPER_H
+#define _WIFI_HELPER_H
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-
+void WifiScanServiceEventHandler(const uint32_t event, const uint32_t event_data);
 
 void ReconnectWifiIfDown_Blocking();
 void ReconnectWifi_IPC(const uint32_t ipcMsgData);

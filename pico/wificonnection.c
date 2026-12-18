@@ -7,6 +7,8 @@
 #include "userconfig.h"
 #include "misc.h"
 #include "debug.h"
+#include "ipc.h"
+#include "ipcmsgqueue.h"
 #include "uthernet2_net.h"
 
 /////////////////////////////////////////////////////////////////////
@@ -414,6 +416,17 @@ enum WifiConnectionError ConnectToWifiBlocking(const enum WifiConnectionRetry re
     TurnWifiLedOff();
   }
   
+  //Post EVENT_JUST_CONNECTED or EVENT_CONNECTION_FAILED event
+  struct ipc_message_t msg = {0};
+  if (wifiStatus == WIFI_CONNECTED) {
+    TRACE_PRINTF("Posting EVENT_JUST_CONNECTED\n");
+    msg.command = EVENT_JUST_CONNECTED;
+  } else {
+    TRACE_PRINTF("Posting EVENT_CONNECTION_FAILED\n");
+    msg.command = EVENT_CONNECTION_FAILED;
+  }
+  ipc_queue_push_timeout_us(&msg, 10);
+    
   return result;
 }
 
@@ -461,6 +474,10 @@ static void StatusMonitorFn(__unused async_context_t *context, async_at_time_wor
           ReinitCyw43();  //Re-init CYW43 for next connection
           TurnWifiLedOff();
           wifiStatus = WIFI_DISCONNECTED;
+          //Post EVENT_JUST_DISCONNECTED event
+          struct ipc_message_t msg = {.command = EVENT_JUST_DISCONNECTED, .data = 0};
+          ipc_queue_push_timeout_us(&msg, 10);
+          INFO_PRINTF("EVENT_JUST_DISCONNECTED posted.\n");
         } 
       }
       break;

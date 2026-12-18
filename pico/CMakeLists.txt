@@ -44,6 +44,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     fpu.c
     wificonnection.c
     wifihelper.c
+		wifiscannerservice.c
     ntpservice.c
     network.cpp
     udptask.cpp

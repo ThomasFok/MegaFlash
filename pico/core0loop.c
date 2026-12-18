@@ -8,6 +8,7 @@
 #include "network.h"
 #include "wificonnection.h"
 #include "wifihelper.h"
+#include "wifiscannerservice.h"
 #include "rtc.h"
 #include "ntpservice.h"
 #include "userconfig.h"
@@ -62,10 +63,11 @@ static void Core0LoopPico() {
  *  \details Connect to WIFI if WIFI is configured. Then, run a loop
  *  to serve Uthernet II and IPC command from another core.
  */
+ void start_wifi_scan() ;
 static void Core0LoopPicoW() {
   //Initialize CYW43 library and NTP Service
   InitWifiConnection(CYW43_COUNTRY_WORLDWIDE); 
-  
+   
   //Connect to WIFI if WIFI is configured
   if (IsSSIDConfigured()) {
     const enum WifiConnectionError err = ConnectToWifiBlocking(WIFICONN_RETRY);
@@ -74,8 +76,8 @@ static void Core0LoopPicoW() {
     TRACE_PRINTF("SSID Not Configured. Not connecting to WIFI\n");
   }
   
-  //Start NTP Service
-  StartNTPService(GetNTPClientEnabled());
+  //Initialize NTP Service
+  InitNtpService(GetNTPClientEnabled());
   
   //Run a tight loop to do all kinds of tasks/works.
   while(true) {
@@ -84,7 +86,7 @@ static void Core0LoopPicoW() {
     U2_MonPollFlush();  //For debug. No-op in release build
     
     //WIFI Connection
-    WifiConnectionPoll_Blocking();
+    //WifiConnectionPoll_Blocking();
     
     //IPC Commands
     struct ipc_message_t msg;
@@ -114,25 +116,33 @@ static void Core0LoopPicoW() {
  *  
  */
 static void DispatchIpc(const struct ipc_message_t* msg) {
+  //These events are related to one single handler
   switch(msg->command) {
     case IPCCMD_WIFITEST:
       TestWifi((TestResult_t*)msg->data);
-      break;
+      return;
     case IPCCMD_TFTP:
       ExecuteTFTP(msg->data /*taskid*/);
-      break;
+      return;
     case IPCCMD_RECONNECTWIFI:
       ReconnectWifi_IPC(msg->data);
-      break;
-    case IPCCMD_SETNTPENABLED:;
-      const bool ntpEnabled = (msg->data!=0);
-      if (ntpEnabled && !IsRTCRunning() && !IsWifiConnected()) ReconnectWifiIfDown_Blocking();
-      StartNTPService(ntpEnabled);
-      break;
+      return;
+    case EVENT_SSID_FOUND:
+      //Todo: Use WifiConnectionPoll_Blocking()
+      ReconnectWifiIfDown_Blocking();
+      return;
     default:
-      assert(0);  //unknown command
+      break;
   }
+
+  //These Handlers responses to multiple events.
+  //Pass all unhandled events to these handler.
+  WifiScanServiceEventHandler(msg->command, msg->data);
+  NtpServiceEventHandler(msg->command, msg->data);
 }
+
+
+
 
 
 
