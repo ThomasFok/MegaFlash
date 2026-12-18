@@ -16,8 +16,7 @@
 #include "misc.h"
 #include "formatter.h"
 #include "fpu.h"
-#include "ipc.h"
-#include "ipcmsgqueue.h"
+#include "eventqueue.h"
 #include "network.h"
 #include "tftpstate.h"
 
@@ -141,11 +140,11 @@ static void Reconfig() {
 // Inform another core NTPClientEnabled flag may be changed.
 //
 static void InformCore0NtpClientEnabled() {
-  struct ipc_message_t msg;
-  
-  msg.command = EVENT_NTPENABLED_CHANGED;
-  msg.data = (uint32_t)GetNTPClientEnabled();   //!=0 Enabled, =0 Disabled
-  ipc_queue_push_timeout_us(&msg, 10);
+  struct event_t event;
+  event.type = EVENT_NTPENABLED_CHANGED;
+  event.data = (uint32_t)GetNTPClientEnabled();   //!=0 Enabled, =0 Disabled
+
+  event_queue_push_timeout_us(&event, 10);
 }
 
 
@@ -949,23 +948,21 @@ static void DoTestWifi() {
     goto exit;
   }
   
-  //testResult and msg need to be static because
-  //their addresses are passed to another core.
-  //They need to be always present in memory. If they are
-  //stack variables, the other core may corrupt the stack 
+  //testResult need to be static because
+  //its address passed to another core.
+  //It needs to be always present in memory. If it is
+  //stack variable, the other core may corrupt the stack 
   //when this function timeouts and returns but another core
   //is still processing.
   static TestResult_t testResult;
   memset(&testResult, 0 ,sizeof(TestResult_t));
   testResult.testCompleted = false;
   
-  struct ipc_message_t msg;
-  msg.command = IPCCMD_WIFITEST;
-  msg.data = (uint32_t)&testResult;
+  struct event_t event ={.type=EVENT_RUN_WIFITEST, .data=(uint32_t)&testResult};
   
   //Ask another core to do the test
   UDPTask_RequestAbortIfRunning();      //Abort if another network is running
-  ipc_queue_push_timeout_us(&msg, 10);
+  event_queue_push_timeout_us(&event, 10);
 
   //wait until test completed or timeout
   absolute_time_t until = make_timeout_time_ms(TIMEOUT_MS);
@@ -1323,12 +1320,10 @@ static void DoTFTPRun() {
   DEBUG_PRINTF("Hostname = %s\n",hostname);
   DEBUG_PRINTF("filename = %s\n",filename);
   
-  //Step 5: Send IPC command to another core
+  //Step 5: Send event to another core
   ++tftpCurrentTaskID;    //Get a new Task ID
-  struct ipc_message_t msg; 
-  msg.command = IPCCMD_TFTP;
-  msg.data = tftpCurrentTaskID;
-  ipc_queue_push_timeout_us(&msg,10);
+  struct event_t event = {.type=EVENT_RUN_TFTP,.data=tftpCurrentTaskID};
+  event_queue_push_timeout_us(&event,10);
   
   //Step 6: Wait until TFTP Task is running
   absolute_time_t until = make_timeout_time_ms(TIMEOUT_MS);

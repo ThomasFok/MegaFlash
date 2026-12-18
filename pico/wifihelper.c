@@ -7,8 +7,7 @@
 #include "misc.h"
 #include "debug.h"
 #include "userconfig.h"
-#include "ipc.h"
-#include "ipcmsgqueue.h"
+#include "eventqueue.h"
 #include "network.h"
 
 /////////////////////////////////////////////////////////////////////
@@ -110,11 +109,11 @@ void ReconnectWifiIfDown_Blocking() {
     }
     
     //Ask another core to perform the task
-    struct ipc_message_t msg;
     atomic_bool completed = false;
-    msg.command = IPCCMD_RECONNECTWIFI;
-    msg.data = (uint32_t)&completed;  //Pointer to atomic_bool completed to indicate completion of the IPC command
-    const bool pushed = ipc_queue_push_timeout_us(&msg,10);
+    struct event_t event;
+    event.type = EVENT_RUN_RECONNECTWIFI_CORE0;
+    event.data = (uint32_t)&completed;  //Pointer to atomic_bool completed to indicate completion of the IPC command
+    const bool pushed = event_queue_push_timeout_us(&event,10);
     
     if (!pushed) {
       WARN_PRINTF("ReconnectWifiIfDown_Blocking(): ipc message queue is full. Skip the IPC command\n");
@@ -269,8 +268,8 @@ static void scan_monitor_worker_fn(__unused async_context_t *context, async_at_t
     scanning = false;
     if (target_ssid_found) {
       DEBUG_PRINTF("Configured SSID is found. Posting EVENT_SSID_FOUND\n");
-      struct ipc_message_t msg = {.command = EVENT_SSID_FOUND, .data = 0};
-      ipc_queue_push_timeout_us(&msg, 10);
+      struct event_t event = {.type=EVENT_SSID_FOUND, .data = 0};
+      event_queue_push_timeout_us(&event, 10);
     }
     //schedule next scan
     if (!IsWifiConnected()) {
@@ -294,8 +293,8 @@ static void StartWifiScanIn_ms(const uint32_t delay_ms) {
 
 
 
-void WifiScanServiceEventHandler(const uint32_t event, const uint32_t event_data) {
-  switch(event) {
+void WifiScanServiceEventHandler(const uint32_t event_type, const uint32_t event_data) {
+  switch(event_type) {
     case EVENT_JUST_CONNECTED:
       //If no WIFI scan is in progress. remove start_scan_worker to stop next WIFI scan.
       //If a scan is running, do nothing. scan_monitor_worker_fn() will not schedule next scan if WIFI is connected. 

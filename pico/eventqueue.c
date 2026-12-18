@@ -1,28 +1,31 @@
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
-#include "ipcmsgqueue.h"
+#include "eventqueue.h"
 #include <stdatomic.h>
 
 /////////////////////////////////////////////////////////////////////
 //
-// Inter-Process Message Queue
+// Core 0 Event Queue
+// Events can be sent to Core 0 (Network Core). The main loop of core 0
+// disptaches the events to handlers.
+//
 // The multicore hardware fifo can only send one 32-bit word.
-// Two 32-bit words, command and data, are needed for our command system.
+// Two 32-bit words, type and data, are needed for our event system.
 // So, this ring queue is developed to replace the hardware FIFIO.
 //
-// Unlike the hardware FIFO, both cores can push messages so that tasks
+// Unlike the hardware FIFO, both cores can push events so that tasks
 // from core 0 can comminucate with one another via the queue. So, this
 // queue becomes multi-producers, single consumer.
 
-// The ipc_queue_push_timeout_us() is protected by critical section and
-// there is no ipc_queue_push_blocking() function to avoid dead lock.
+// The event_queue_push_timeout_us() is protected by critical section and
+// there is no event_queue_push_blocking() function to avoid dead lock.
 //
 /////////////////////////////////////////////////////////////////////
 
 
 #define QUEUESIZE	8
 
-static struct ipc_message_t buffer[QUEUESIZE];
+static struct event_t buffer[QUEUESIZE];
 static uint32_t head = 0;
 static uint32_t tail = 0;
 static atomic_uint count = 0; //number of items in the queue
@@ -35,16 +38,16 @@ static critical_section_t cs_producer;
 //
 ////////////////////////////////////////////////////////////////////
 
-static inline bool ipc_queue_is_full() {
+static inline bool event_queue_is_full() {
 	return (count == QUEUESIZE);
 }
 
-static inline bool ipc_queue_is_empty() {
+static inline bool event_queue_is_empty() {
 	return (count == 0);
 }
 
-static void ipc_queue_push(const struct ipc_message_t* src) {
-  assert(!ipc_queue_is_full());
+static void event_queue_push(const struct event_t* src) {
+  assert(!event_queue_is_full());
   assert(src);
 
 	++count; //atomic
@@ -52,8 +55,8 @@ static void ipc_queue_push(const struct ipc_message_t* src) {
 	head = (head + 1) % QUEUESIZE;
 }
 
-static void ipc_queue_pop(struct ipc_message_t* dest) {
-  assert(!ipc_queue_is_empty());
+static void ipc_queue_pop(struct event_t* dest) {
+  assert(!event_queue_is_empty());
   assert(dest);
 
 	*dest = buffer[tail];
@@ -68,31 +71,31 @@ static void ipc_queue_pop(struct ipc_message_t* dest) {
 ////////////////////////////////////////////////////////////////////
 
 /**
- *  \brief Initialize IPC Message Queue
+ *  \brief Initialize Event Queue
  *  
  *  \details Initialize the cs_producer critical section
  */
-void InitIpcMsgQueue() {
+void InitEventQueue() {
   assert(!critical_section_is_initialized(&cs_producer));
   critical_section_init(&cs_producer);
 }
 
 /**
- *  \brief Push a message to the queue with timeout
+ *  \brief Push an event to the queue with timeout
  *  
- *  \param [in] src Pointer to message to be pushed
+ *  \param [in] src Pointer to event to be pushed
  *  \param [in] timeout_us Timeout in us
  *  \return =true if the message is pushed to the queue
  *  
- *  \details Both cores can push message. Critical section is needed
- *  to avoid both cores pushing message at the same time.
+ *  \details Both cores can push event. Critical section is needed
+ *  to avoid both cores pushing event at the same time.
  */
-bool ipc_queue_push_timeout_us(const struct ipc_message_t *src,const uint64_t timeout_us) {
+bool event_queue_push_timeout_us(const struct event_t *src,const uint64_t timeout_us) {
   const absolute_time_t end_time = make_timeout_time_us(timeout_us);
   bool timeout = false;
 
   critical_section_enter_blocking(&cs_producer);
-  while(ipc_queue_is_full()) {
+  while(event_queue_is_full()) {
     tight_loop_contents();
     if (time_reached(end_time)) {
       timeout = true;
@@ -101,7 +104,7 @@ bool ipc_queue_push_timeout_us(const struct ipc_message_t *src,const uint64_t ti
   }
   
   if (!timeout) {
-      ipc_queue_push(src);
+      event_queue_push(src);
   }
 
   critical_section_exit(&cs_producer);
@@ -109,31 +112,31 @@ bool ipc_queue_push_timeout_us(const struct ipc_message_t *src,const uint64_t ti
 }
 
 /**
- *  \brief Wait and pop a message from the queue
+ *  \brief Wait and pop an event from the queue
  *  
- *  \param [out] dest Pointer to struct ipc_message_t to receive the message
+ *  \param [out] dest Pointer to struct event_t to receive the event
  *  
  *  \details There is only one consumer. So, no critical section is needed.
  */
-void ipc_queue_pop_blocking(struct ipc_message_t* dest) {
-  while(ipc_queue_is_empty()) {
+void event_queue_pop_blocking(struct event_t* dest) {
+  while(event_queue_is_empty()) {
     tight_loop_contents();
   }
   ipc_queue_pop(dest);
 }
 
 /**
- *  \brief Pop a message from the queue with timeout
+ *  \brief Pop an event from the queue with timeout
  *  
  *  \param [in] timeout_us Timeout in us
- *  \param [out] dest Pointer to struct ipc_message_t to receive the message
- *  \return =true if a message is received.
+ *  \param [out] dest Pointer to struct event_t to receive the event
+ *  \return =true if a event is received.
  *  
  *  \details There is only one consumer. So, no critical section is needed.
  */
-bool ipc_queue_pop_timeout_us(const uint64_t timeout_us, struct ipc_message_t *dest) {
+bool event_queue_pop_timeout_us(const uint64_t timeout_us, struct event_t *dest) {
   const absolute_time_t end_time = make_timeout_time_us(timeout_us);
-  while(ipc_queue_is_empty()) {
+  while(event_queue_is_empty()) {
     tight_loop_contents();
     if (time_reached(end_time)) return false;
   }

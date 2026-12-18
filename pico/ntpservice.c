@@ -7,7 +7,7 @@
 #include "rtc.h"
 #include "misc.h"
 #include "debug.h"
-#include "ipc.h"
+#include "eventqueue.h"
 
 /////////////////////////////////////////////////////////////////////
 //
@@ -135,16 +135,16 @@ void InitNtpService(const bool ntpEnabled) {
 /**
  *  \brief NTP Service Event Handler
  *  
- *  \param [in] event event id
+ *  \param [in] event_type Event Type
  *  \param [in] event_data associated data for the event
  *  
  *  \details If WIFI is just connected but RTC is not running, try to start NTP Update immediately.
  *  If NtpEnabled flag is changed, call HandleNtpEnabledFlagChanged();
  */
-void NtpServiceEventHandler(const uint32_t event, const uint32_t event_data) {
+void NtpServiceEventHandler(const uint32_t event_type, const uint32_t event_data) {
   NTP_T* state = &stateInstance;
   
-  switch(event) {
+  switch(event_type) {
     case EVENT_JUST_CONNECTED:
       if (state->ntpEnabled && !IsRTCRunning() && !state->running) {
         //start NTP update now

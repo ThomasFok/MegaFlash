@@ -6,7 +6,7 @@ extern "C" {
 #endif
 
 void InitNtpService(const bool ntpEnabled);
-void NtpServiceEventHandler(const uint32_t event, const uint32_t event_data);
+void NtpServiceEventHandler(const uint32_t event_type, const uint32_t event_data);
 const char* GetNTPServerHostname();
 
 #ifdef __cplusplus

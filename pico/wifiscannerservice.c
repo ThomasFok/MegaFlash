@@ -7,8 +7,7 @@
 #include "misc.h"
 #include "debug.h"
 #include "userconfig.h"
-#include "ipc.h"
-#include "ipcmsgqueue.h"
+#include "eventqueue.h"
 #include "network.h"
 
 /////////////////////////////////////////////////////////////////////
@@ -54,15 +53,15 @@ static void StartWifiScanIn_ms(const uint32_t delay_ms);
 /**
  *  \brief Event Handler of Wifi Scan Service
  *  
- *  \param [in] event event id
- *  \param [in] event_data associated data for the event
+ *  \param [in] event_type Event Type
+ *  \param [in] event_data Associated data for the event
  *  
  *  \details Should be called in event is popped from event queue.
  *  In case of EVENT_JUST_DISCONNECTED or EVENT_CONNECTION_FAILED event, it start WIFI Scan service.
  *  In case of EVENT_JUST_CONNECTED, it stops pending WIFI Scan.
  */
-void WifiScanServiceEventHandler(const uint32_t event, const uint32_t event_data) {
-  switch(event) {
+void WifiScanServiceEventHandler(const uint32_t event_type, const uint32_t event_data) {
+  switch(event_type) {
     case EVENT_JUST_CONNECTED:
       //If no WIFI scan is in progress. remove start_scan_worker to stop next WIFI scan.
       //If a scan is running, do nothing. scan_monitor_worker_fn() will not schedule next scan if WIFI is connected. 
@@ -175,8 +174,8 @@ static void scan_monitor_worker_fn(__unused async_context_t *context, async_at_t
     scanning = false;
     if (configured_ssid_found) {
       DEBUG_PRINTF("Configured SSID is found. Posting EVENT_SSID_FOUND\n");
-      struct ipc_message_t msg = {.command = EVENT_SSID_FOUND, .data = 0};
-      ipc_queue_push_timeout_us(&msg, 10);
+      struct event_t event = {.type = EVENT_SSID_FOUND, .data = 0};
+      event_queue_push_timeout_us(&event, 10);
       configured_ssid_found = false;
     }
     //schedule next scan if WIFI is not connected.

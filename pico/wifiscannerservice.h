@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-void WifiScanServiceEventHandler(const uint32_t event, const uint32_t event_data);
+void WifiScanServiceEventHandler(const uint32_t event_type, const uint32_t event_data);
 
 
 #ifdef __cplusplus

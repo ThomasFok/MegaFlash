@@ -9,7 +9,7 @@
 tftp_state is used to passing information between cores.
 
 To Start TFTP Task:
-Apple -> Param/Data Buffer -> CommandHandler -> tftp_state -> IPC Msg to another core
+Apple -> Param/Data Buffer -> CommandHandler -> tftp_state -> Event Msg to another core
 ->  ExecuteTFTP() pickup call parameters from tftp_state
 
 CommandHandler also gets the current TFTP Status from tftp_state.

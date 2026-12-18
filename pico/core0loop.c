@@ -3,8 +3,7 @@
 #include "core0loop.h"
 #include "misc.h"
 #include "debug.h"
-#include "ipc.h"
-#include "ipcmsgqueue.h"
+#include "eventqueue.h"
 #include "network.h"
 #include "wificonnection.h"
 #include "wifihelper.h"
@@ -29,7 +28,7 @@
 //
 static void Core0LoopPico();
 static void Core0LoopPicoW();
-static void DispatchIpc(const struct ipc_message_t* msg);
+static void DispatchIpc(const struct event_t* event);
 
 /**
  *  \brief Entry of Core0Loop
@@ -61,7 +60,7 @@ static void Core0LoopPico() {
  *  \brief Core0Loop for Pico W Board
  *  
  *  \details Connect to WIFI if WIFI is configured. Then, run a loop
- *  to serve Uthernet II and IPC command from another core.
+ *  to serve Uthernet II and event handlers
  */
  void start_wifi_scan() ;
 static void Core0LoopPicoW() {
@@ -88,10 +87,10 @@ static void Core0LoopPicoW() {
     //WIFI Connection
     //WifiConnectionPoll_Blocking();
     
-    //IPC Commands
-    struct ipc_message_t msg;
-    if (ipc_queue_pop_timeout_us(0, &msg)) {
-      DispatchIpc(&msg);
+    //Event Queue
+    struct event_t event;
+    if (event_queue_pop_timeout_us(0, &event)) {
+      DispatchIpc(&event);
     }
   }
   
@@ -100,32 +99,31 @@ static void Core0LoopPicoW() {
 }
 
 /**
- *  \brief Dispatch and execute IPC commands
+ *  \brief Dispatch and handle events
  *  
- *  \param [in] msg Pointer to IPC message
+ *  \param [in] event Pointer to event_t
  *  
- *  \details Execute IPC command. Does not return until
- *  the command finishes.  
+ *  \details Handle the event. Don't return until the handlers finish.
  *  
  *  For WifiTest and TFTP tasks, both of them are executed from Control Panel
  *  and no Apple program can access Uthernet II at the same time. So, it is
  *  ok to not serve Uthernet II  while executing the IPC command.
  *  
  *  For ReconnectWifi, all network access will fail anyway if WIFI is not connected
- *  So, it is also ok not to serve the Uthernet while execute IPCCMD_RECONNECTWIFI command.
+ *  So, it is also ok not to serve the Uthernet while execute EVENT_RUN_RECONNECTWIFI_CORE0 command.
  *  
  */
-static void DispatchIpc(const struct ipc_message_t* msg) {
+static void DispatchIpc(const struct event_t* event) {
   //These events are related to one single handler
-  switch(msg->command) {
-    case IPCCMD_WIFITEST:
-      TestWifi((TestResult_t*)msg->data);
+  switch(event->type) {
+    case EVENT_RUN_WIFITEST:
+      TestWifi((TestResult_t*)event->data);
       return;
-    case IPCCMD_TFTP:
-      ExecuteTFTP(msg->data /*taskid*/);
+    case EVENT_RUN_TFTP:
+      ExecuteTFTP(event->data /*taskid*/);
       return;
-    case IPCCMD_RECONNECTWIFI:
-      ReconnectWifi_IPC(msg->data);
+    case EVENT_RUN_RECONNECTWIFI_CORE0:
+      ReconnectWifi_IPC(event->data);
       return;
     case EVENT_SSID_FOUND:
       //Todo: Use WifiConnectionPoll_Blocking()
@@ -137,8 +135,8 @@ static void DispatchIpc(const struct ipc_message_t* msg) {
 
   //These Handlers responses to multiple events.
   //Pass all unhandled events to these handler.
-  WifiScanServiceEventHandler(msg->command, msg->data);
-  NtpServiceEventHandler(msg->command, msg->data);
+  WifiScanServiceEventHandler(event->type, event->data);
+  NtpServiceEventHandler(event->type, event->data);
 }
 
 

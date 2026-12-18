@@ -7,7 +7,6 @@
 #include "u2_monitor.h"
 #include "u2_busaudit.h"
 #include "w5100_regs.h"
-#include "ipc.h"
 #include "a2bus.h"
 #include "hardware/pio.h"
 #include "pico.h"

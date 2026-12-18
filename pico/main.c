@@ -9,7 +9,7 @@
 #include "a2bus.h"
 #include "busloop.h"
 #include "core0loop.h"
-#include "ipcmsgqueue.h"
+#include "eventqueue.h"
 #include "flash.h"
 #include "flashunitmapper.h"
 #include "ramdisk.h"
@@ -98,7 +98,7 @@ int main() {
   InitDMAChannel();
   InitTFTPState();
   InitUserConfig();
-  InitIpcMsgQueue();
+  InitEventQueue();
   
   //Enable Pull-down resistors of unused GPIOs
   gpio_pull_down(0);    //UART TX on devboard
