@@ -17,7 +17,7 @@
 #define NTP_PORT 123
 #define NTP_DELTA 2208988800ull // seconds between 1 Jan 1900 and 1 Jan 1970
 #define NTP_MAX_RETRY 5         // retry up to 5 times
-#define NTP_TIMEOUT 5000
+#define NTP_TIMEOUT_MS 8000
 
 //If the timestamp from NTP is smaller than this value, assume it has rolled-over. (will happen on Feb 7, 2036)
 #define ROLLOVER_LIMIT 3955046400    //1st May,2025 12:00am, 3955046400 = 2208988800 + 1746057600(unix epoch of 1,May,2025)
@@ -159,5 +159,5 @@ void CNTPTask::SendNTPRequest() {
   SendUDP(payload, NTP_MSG_LEN, NTP_PORT);   
   ++attempt;
   
-  SetTimer(NTP_TIMEOUT);
+  SetTimer(NTP_TIMEOUT_MS);
 }

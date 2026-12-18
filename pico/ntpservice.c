@@ -39,7 +39,7 @@ dns_callback() can simply ignore the call. Same handling for udp_recv_callback()
 #define NTP_MSG_LEN 48
 #define NTP_PORT 123
 #define NTP_DELTA 2208988800ull // seconds between 1 Jan 1900 and 1 Jan 1970
-#define NTP_TIMEOUT_MS 5000
+#define NTP_TIMEOUT_MS 8000
 
 //When to start next update
 #define NEXTUPDATE_SUCCESS_IN_MS  (24*60*60*1000)   //If last NTP update is successful, re-sync in 24hr
