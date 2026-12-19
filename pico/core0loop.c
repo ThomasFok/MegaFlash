@@ -62,7 +62,6 @@ static void Core0LoopPico() {
  *  \details Connect to WIFI if WIFI is configured. Then, run a loop
  *  to serve Uthernet II and event handlers
  */
- void start_wifi_scan() ;
 static void Core0LoopPicoW() {
   //Initialize CYW43 library and NTP Service
   InitWifiConnection(CYW43_COUNTRY_WORLDWIDE); 
@@ -127,8 +126,7 @@ static void DispatchEvent(const struct event_t* event) {
       ReconnectWifiViaEvent(event->data);
       return;
     case EVENT_SSID_FOUND:
-      //Todo: Use WifiConnectionPoll_Blocking()
-      ReconnectWifiIfDownBlocking();
+      if (!IsWifiConnected()) WIFI_Connect_Async();
       return;
     default:
       break;
