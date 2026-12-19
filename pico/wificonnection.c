@@ -444,7 +444,7 @@ failed:
     INFO_PRINTF("WIFI_Connect_Async() failed error=%d\n",wifiConnectionError);
     wifiStatus = WIFI_DISCONNECTED;
     TRACE_PRINTF("Posting EVENT_CONNECTION_FAILED\n");
-    struct event_t event={.type=EVENT_CONNECTION_FAILED, .data=0};
+    struct event_t event={.type=EVENT_CONNECTION_FAILED, .data=wifiConnectionError};
     event_queue_push_timeout_us(&event, 10);
     completed = true;
     //fall-through to exit:
