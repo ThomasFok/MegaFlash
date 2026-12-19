@@ -47,12 +47,13 @@ void Core0Loop() {
  *  \brief Core0Loop for Non-W Pico Board
  *  
  *  \details Currently, core 0 is only responsible for network related tasks.
- *  Without WIFI, core 0 has nothing to do. It keeps draining the multicore
- *  FIFO to avoid blocking another core.
+ *  Without WIFI, core 0 has nothing to do. It keeps draining the event queue
+ *  to avoid blocking another core.
  */
 static void Core0LoopPico() {
+  struct event_t event;
   while(true) {
-    multicore_fifo_pop_blocking();
+    event_queue_pop_blocking(&event);
   }
 }
 
