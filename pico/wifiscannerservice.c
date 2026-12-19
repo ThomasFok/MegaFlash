@@ -69,7 +69,10 @@ void WifiScanServiceEventHandler(const uint32_t event_type, const uint32_t event
       break;
     case EVENT_JUST_DISCONNECTED:
     case EVENT_CONNECTION_FAILED:
-      DEBUG_PRINTF("Wifi connection failed/just disconnected. Start WIFI scan in %dms\n",DELAY_AFTER_DISCONNECTED);
+      #ifndef NDEBUG
+      if (event_type==EVENT_JUST_DISCONNECTED) DEBUG_PRINTF("Wifi just disconnected. Start WIFI scan in %dms\n",DELAY_AFTER_DISCONNECTED);
+      else                                     DEBUG_PRINTF("Wifi connection failed. Start WIFI scan in %dms\n",DELAY_AFTER_DISCONNECTED);
+      #endif
       StartWifiScanIn_ms(DELAY_AFTER_DISCONNECTED);
       break;
   }
@@ -163,7 +166,7 @@ static int scan_callback(void *env, const cyw43_ev_scan_result_t *result) {
 static void scan_monitor_worker_fn(__unused async_context_t *context, async_at_time_worker_t *worker) {
   if (cyw43_wifi_scan_active(&cyw43_state)) {
     //scan is still running
-    //schedule next run
+    //schedule next run of scan_monitor_worker
     async_context_add_at_time_worker_in_ms(cyw43_arch_async_context(), &scan_monitor_worker, SCAN_MONITOR_INTERVAL_MS);
     return;
   } else {
@@ -173,7 +176,7 @@ static void scan_monitor_worker_fn(__unused async_context_t *context, async_at_t
     DEBUG_PRINTF("WIFI Scan Completed\n");
     scanning = false;
     if (configured_ssid_found) {
-      DEBUG_PRINTF("Configured SSID is found. Posting EVENT_SSID_FOUND\n");
+      DEBUG_PRINTF("WifiScanner:Configured SSID is found. Posting EVENT_SSID_FOUND\n");
       struct event_t event = {.type = EVENT_SSID_FOUND, .data = 0};
       event_queue_push_timeout_us(&event, 10);
       configured_ssid_found = false;

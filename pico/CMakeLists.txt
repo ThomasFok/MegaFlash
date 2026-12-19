@@ -21,7 +21,7 @@ pico_sdk_init()
 add_executable(${CMAKE_PROJECT_NAME}
     main.c
     core0loop.c
-		eventqueue.c
+    eventqueue.c
     a2bus.c
     busloop.c
     cmdhandler.c
@@ -44,7 +44,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     fpu.c
     wificonnection.c
     wifihelper.c
-		wifiscannerservice.c
+    wifiscannerservice.c
     ntpservice.c
     network.cpp
     udptask.cpp
