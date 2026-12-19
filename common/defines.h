@@ -70,6 +70,8 @@
 #define CMD_TFTPGETLASTSERVER   0x52
 #define CMD_TFTPSAVELASTSERVER  0x53
 
+/* 0x60-0x7f: Reserved for CoGS */
+
 //MegaFlash Error Code
 #define MFERR_NONE         0x00  /* No Error*/
 #define MFERR_NOFLASH      0x01  /* Supported Flash Chip is not found  */

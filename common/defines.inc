@@ -97,6 +97,8 @@ CMD_TFTPSTATUS          =       $51
 CMD_TFTPGETLASTSERVER   =       $52
 CMD_TFTPSAVELASTSERVER  =       $53
 
+; $60-$7F: Reserved for CoGS
+
 
 WE_KEY                  =       $71     ;Write Enable Key
 SIGNATURE1              =       $88     ;MegaFlash Device Signature Byte #1
