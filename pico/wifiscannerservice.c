@@ -68,7 +68,6 @@ void WifiScanServiceEventHandler(const uint32_t event_type, const uint32_t event
       break;
     case EVENT_JUST_DISCONNECTED:
     case EVENT_CONNECTION_FAILED:
-    //todo: EVENT_WIFI_SETTING_CHANGED
       #ifndef NDEBUG
       if (event_type==EVENT_JUST_DISCONNECTED) DEBUG_PRINTF("Wifi just disconnected. Start WIFI scan in %dms\n",DELAY_AFTER_DISCONNECTED);
       else                                     DEBUG_PRINTF("Wifi connection failed. Start WIFI scan in %dms\n",DELAY_AFTER_DISCONNECTED);

@@ -126,7 +126,7 @@ static void DispatchEvent(const struct event_t* event) {
       ReconnectWifiViaEvent(event->data);
       return;
     case EVENT_SSID_FOUND:
-      if (!IsWifiConnected()) WIFI_Connect_Async();
+      if (!IsWifiConnected()) WIFI_Connect_Async(); 
       return;
     default:
       break;
