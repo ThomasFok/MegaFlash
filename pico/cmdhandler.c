@@ -139,11 +139,19 @@ static void Reconfig() {
 /////////////////////////////////////////////////////////////////
 // Inform another core NTPClientEnabled flag may be changed.
 //
-static void InformCore0NtpClientEnabled() {
+static void InformCore0NtpClientEnabledChanged() {
   struct event_t event;
   event.type = EVENT_NTPENABLED_CHANGED;
   event.data = (uint32_t)GetNTPClientEnabled();   //!=0 Enabled, =0 Disabled
 
+  event_queue_push_timeout_us(&event, 10);
+}
+
+/////////////////////////////////////////////////////////////////
+// Inform another core WIFI Setting may be changed.
+//
+static void InformCore0WifiSettingChanged() {
+  struct event_t event={.type=EVENT_WIFISETTING_CHANGED, .data=0};
   event_queue_push_timeout_us(&event, 10);
 }
 
@@ -674,6 +682,7 @@ static void DoSaveWifiSettings() {
   bool success = SaveWifiSettings(dataBuffer);
   if (success) {
     Reconfig();  //User Config changed.
+    InformCore0WifiSettingChanged();
   } else {
     SetError(MFERR_USERCONFIG);
   }
@@ -705,7 +714,7 @@ static void DoSaveUserSettings() {
   bool success = SaveUserSettings(dataBuffer);
   if (success) {
     Reconfig();  //User Config changed.
-    InformCore0NtpClientEnabled();
+    InformCore0NtpClientEnabledChanged();
   } else {
     SetError(MFERR_USERCONFIG);
   }
