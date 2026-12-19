@@ -43,26 +43,26 @@ static void ReconnectWifi() {
   //return if WIFI is already connected and up.
   if (IsWifiConnected()) return;
   
-  //ConnectToWifiBlocking() will panic if not running on native core
+  //WIFI_Connect_Blocking() will panic if not running on native core
   if (get_core_num() != NATIVE_CORE) {
     assert(0);
     return;
   }
   
   //Try to connect to WIFI if WIFI is configured
-  if (IsSSIDConfigured()) ConnectToWifiBlocking(WIFICONN_NORETRY);
+  if (IsSSIDConfigured()) WIFI_Connect_Blocking();
 }
 
  /**
- *  \brief IPC Implementation of ReconnectWifi
+ *  \brief Event Implementation of ReconnectWifi
  *  
- *  \param [in] ipcMsgData Payload of IPC Msg
+ *  \param [in] event_data Payload of event
  *  
- *  \details Read the note in ReconnectWifiIfDown_Blocking() for more information
+ *  \details Read the note in ReconnectWifiIfDownBlocking() for more information
  */
-void ReconnectWifi_IPC(const uint32_t ipcMsgData) {
+void ReconnectWifiViaEvent(const uint32_t event_data) {
   assert(get_core_num() == NATIVE_CORE);
-  atomic_bool* completed = (atomic_bool*)(ipcMsgData);
+  atomic_bool* completed = (atomic_bool*)(event_data);
   
   ReconnectWifi();
  if (completed) *completed = true;
@@ -70,26 +70,26 @@ void ReconnectWifi_IPC(const uint32_t ipcMsgData) {
 
 
 /**
- *  \brief Explicitly reqeust to reconnect to WIFI if WIFI is currently disconnected.
+ *  \brief Explicitly request to reconnect to WIFI if WIFI is currently disconnected.
  *  
  *  \details WIFI is connected at power on. But the WIFI connection may drop later on.
  *  This function makes its best effort to re-connect the WIFI but it does not guarantee
  *  WIFI is connected.
  *  This function is blocking and may take a few tens of seconds to complete.
  */
-void ReconnectWifiIfDown_Blocking() {
+void ReconnectWifiIfDownBlocking() {
   //return if WIFI is currently up.
   if (IsWifiConnected()) {
-    TRACE_PRINTF("ReconnectWifiIfDown_Blocking() WIFI is up. return immediately.\n");
+    TRACE_PRINTF("ReconnectWifiIfDownBlocking() WIFI is up. return immediately.\n");
     return;
   }
   
   //Try to connect to WIFI by calling ReconnectWifi().
-  //However, ConnectToWifiBlocking() uses cyw43_arch_poll() API call. cyw43_arch_poll()
+  //However, WIFI_Connect_Blocking() uses cyw43_arch_poll() API call. cyw43_arch_poll()
   //is tied to the CPU core that called cyw43_arch_init(). 
   //The CPU core which called cyw43_arch_init() is defined by NATIVE_CORE macro.
   //If this function is called on NATIVE_CORE, ReconnectWifi() can be
-  //called directly. Otherwise, it must be called via IPC. It sends an IPC command to
+  //called directly. Otherwise, it must be called via event queue. It sends an event to
   //another core. Then, ReconnectWifi_IPC() is executed on another CPU core.
   //This function waits until another CPU core completes the operation.
   //
@@ -98,13 +98,13 @@ void ReconnectWifiIfDown_Blocking() {
     ReconnectWifi();
     return;
   } else {
-    //Called via IPC
-    INFO_PRINTF("ReconnectWifi() runs via IPC\n");
+    //Called via event queue
+    INFO_PRINTF("ReconnectWifi() runs via event queue\n");
     
-    //If a UDPTask is being executed, another core is busy and will not serve the new IPC command
-    //Don't proceed the IPC command. Simply give up and return
+    //If a UDPTask is being executed, another core is busy and will not serve the new event
+    //Don't proceed. Simply give up and return
     if (IsUDPTaskRunning()) {
-      WARN_PRINTF("ReconnectWifiIfDown_Blocking(): Another core is running a UDPTask. Skip the IPC command\n");
+      WARN_PRINTF("ReconnectWifiIfDownBlocking(): Another core is running a UDPTask. Skip the IPC command\n");
       return;
     }
     
@@ -116,7 +116,7 @@ void ReconnectWifiIfDown_Blocking() {
     const bool pushed = event_queue_push_timeout_us(&event,10);
     
     if (!pushed) {
-      WARN_PRINTF("ReconnectWifiIfDown_Blocking(): ipc message queue is full. Skip the IPC command\n");
+      WARN_PRINTF("ReconnectWifiIfDownBlocking(): event queue is full. Skip the event\n");
       return;
     }
    
@@ -124,7 +124,7 @@ void ReconnectWifiIfDown_Blocking() {
     while (completed == false) {
       tight_loop_contents();
     }   
-    TRACE_PRINTF("ReconnectWifiIfDown_Blocking() completed.\n");
+    TRACE_PRINTF("ReconnectWifiIfDownBlocking() completed.\n");
   }
 }
 

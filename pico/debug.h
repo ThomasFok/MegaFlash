@@ -18,7 +18,7 @@ extern "C" {
 
 
 //Current Debug Log Level
-#define LOG_LEVEL LEVEL_TRACE
+#define LOG_LEVEL LEVEL_DEBUG
 
 
 #if (!defined NDEBUG) && (LOG_LEVEL<=LEVEL_ERROR)

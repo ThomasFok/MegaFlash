@@ -28,7 +28,7 @@
 //
 static void Core0LoopPico();
 static void Core0LoopPicoW();
-static void DispatchIpc(const struct event_t* event);
+static void DispatchEvent(const struct event_t* event);
 
 /**
  *  \brief Entry of Core0Loop
@@ -66,17 +66,18 @@ static void Core0LoopPico() {
 static void Core0LoopPicoW() {
   //Initialize CYW43 library and NTP Service
   InitWifiConnection(CYW43_COUNTRY_WORLDWIDE); 
-   
+
   //Connect to WIFI if WIFI is configured
   if (IsSSIDConfigured()) {
-    const enum WifiConnectionError err = ConnectToWifiBlocking(WIFICONN_RETRY);
-    if (err != ERR_NONE) INFO_PRINTF("Failed to connect to WIFI. err = %d\n", err);
+    const enum WifiConnectionError err = WIFI_Connect_Blocking();
+    if (err != WIFI_ERR_NONE) INFO_PRINTF("Core0LoopPicoW(): Failed to connect to WIFI. err = %d\n", err);
   } else {
     TRACE_PRINTF("SSID Not Configured. Not connecting to WIFI\n");
   }
   
   //Initialize NTP Service
   InitNtpService(GetNTPClientEnabled());
+  
   
   //Run a tight loop to do all kinds of tasks/works.
   while(true) {
@@ -90,7 +91,7 @@ static void Core0LoopPicoW() {
     //Event Queue
     struct event_t event;
     if (event_queue_pop_timeout_us(0, &event)) {
-      DispatchIpc(&event);
+      DispatchEvent(&event);
     }
   }
   
@@ -113,7 +114,7 @@ static void Core0LoopPicoW() {
  *  So, it is also ok not to serve the Uthernet while execute EVENT_RUN_RECONNECTWIFI_CORE0 command.
  *  
  */
-static void DispatchIpc(const struct event_t* event) {
+static void DispatchEvent(const struct event_t* event) {
   //These events are related to one single handler
   switch(event->type) {
     case EVENT_RUN_WIFITEST:
@@ -123,11 +124,11 @@ static void DispatchIpc(const struct event_t* event) {
       ExecuteTFTP(event->data /*taskid*/);
       return;
     case EVENT_RUN_RECONNECTWIFI_CORE0:
-      ReconnectWifi_IPC(event->data);
+      ReconnectWifiViaEvent(event->data);
       return;
     case EVENT_SSID_FOUND:
       //Todo: Use WifiConnectionPoll_Blocking()
-      ReconnectWifiIfDown_Blocking();
+      ReconnectWifiIfDownBlocking();
       return;
     default:
       break;

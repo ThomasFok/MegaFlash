@@ -241,39 +241,43 @@ void CUDPTask::Run() {
 //   WIFI Connected (Function returned)
 //   Error (Exception thrown)
 void CUDPTask::ConnectWifi() {
-  const enum WifiConnectionError err = ConnectToWifiBlocking(WIFICONN_RETRY);
+  const enum WifiConnectionError err = WIFI_Connect_Blocking();
   
-  //Translate error code from ConnectToWifiBlocking() to exception
+  //Translate error code from WIFI_Connect_Blocking() to exception
   switch (err) {
-    case ERR_NONE:              //Successful. WIFI is connected.
+    case WIFI_ERR_NONE:          //Successful. WIFI is connected.
       break;
-    case ERR_SSIDNOTSET:        //SSID string is empty
+    case WIFI_ERR_SSIDNOTSET:    //SSID string is empty
       throw CUDPTask::ERR_SSIDNOTSET;
       break;
-    case ERR_NONET:             //No matching SSID
+    case WIFI_ERR_NONET:         //No matching SSID
       throw CUDPTask::ERR_NONET;
       break;
-    case ERR_BADAUTH:           //Authentication Problem
+    case WIFI_ERR_BADAUTH:       //Authentication Problem
       throw CUDPTask::ERR_BADAUTH;
       break;
-    case ERR_NOIP:              //DHCP problem
+    case WIFI_ERR_NOIP:          //DHCP problem
       throw CUDPTask::ERR_NOIP;
       break;
-    case ERR_WIFINOTCONNECTED:  //Other Problems
+    case WIFI_ERR_NOTCONNECTED:  //Other Problems
       throw CUDPTask::ERR_WIFINOTCONNECTED;
       break;
-    case ERR_ABORTED:
+    case WIFI_ERR_ABORTED:
       //Abort during WIFI connection
       CUDPTask::Abort(this);
       break;
+    case WIFI_ERR_CONNECTING:
+      //Should not happen
+      assert(0);
+      throw CUDPTask::ERR_WIFINOTCONNECTED;
     default:
       //unknown error code
       assert(0);
-            throw CUDPTask::ERR_WIFINOTCONNECTED;
+      throw CUDPTask::ERR_WIFINOTCONNECTED;
   }
 }
 
-/* For reference
+/* For reference REMOVE
 #define CYW43_LINK_DOWN         (0)     ///< link is down
 #define CYW43_LINK_JOIN         (1)     ///< Connected to wifi
 #define CYW43_LINK_NOIP         (2)     ///< Connected to wifi, but no IP address

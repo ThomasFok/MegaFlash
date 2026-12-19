@@ -20,14 +20,19 @@
 //
 //Constants
 //
-static const int WIFI_MAX_ATTEMPT = 3;
 
 //Status Monitor Async Context Worker Execution Interval
 //It is also the blinking interval of WIFI LED
-static const uint32_t STATUS_MONITOR_INTERVAL_MS = 503;   //503 is a prime number
+#define STATUS_MONITOR_INTERVAL_MS 503    //503 is a prime number
 
 //Interval of checking if a WIFI connection is dropped.
-static const absolute_time_t LINK_CHECK_INTERVAL_MS = 3001; //3001 is a prime number
+#define LINK_CHECK_INTERVAL_MS 3001   //3001 is a prime number
+
+//WIFI Connection Timeout
+#define CONNECTION_TIMEOUT_MS   15000
+
+//Initial value of last_link_status in WC_T struct
+#define INVALID_LINK_STATUS     (CYW43_LINK_UP+1)
 
 ///////////////////////////////////////////////////////////
 //
@@ -35,10 +40,22 @@ static const absolute_time_t LINK_CHECK_INTERVAL_MS = 3001; //3001 is a prime nu
 //
 static uint32_t last_wifi_country = CYW43_COUNTRY_WORLDWIDE;
 static bool hasInitedCyw43 = false;
-static enum WifiConnectionStatus wifiStatus = WIFI_DISCONNECTED;
 static bool ledStatus = false; //cache the status of WIFI LED
 static atomic_bool abortRequested = false;
 static async_context_poll_t async_ctx;
+static enum WifiConnectionStatus wifiStatus = WIFI_DISCONNECTED;
+static enum WifiConnectionError  wifiConnectionError = WIFI_ERR_NOTCONNECTED;
+
+static bool asyncConnectRunning = false;
+static async_when_pending_worker_t connection_monitor_worker;
+
+
+//Working state for connection_monitor_worker
+typedef struct {
+  absolute_time_t timeout_at;
+  int last_link_status;
+} WC_T;
+WC_T state;
 
 ///////////////////////////////////////////////////////////
 //
@@ -47,6 +64,7 @@ static async_context_poll_t async_ctx;
 static void TurnWifiLedOn();
 static void TurnWifiLedOff();
 static void AddStatusMonitorWorker(async_context_t *context);
+static void connection_monitor_worker_fn(__unused async_context_t *context, async_when_pending_worker_t *worker);
 
 /**
  *  \brief Get the WIFI link status
@@ -66,7 +84,7 @@ bool IsWifiConnected(){
  *  
  *  \details Get WIFI connection status
  */
-enum WifiConnectionStatus GetWifiStatus(){
+enum WifiConnectionStatus WIFI_GetStatus(){
   return wifiStatus;
 }
 
@@ -137,9 +155,18 @@ void InitWifiConnection(const uint32_t wifi_country) {
   onceOnly = true;
   #endif
   
+  //make sure WIFI_ERR_CONNECTED is just alias of WIFI_ERR_NONE.
+  assert(WIFI_ERR_NONE == WIFI_ERR_CONNECTED);
+  
   async_context_poll_init_with_defaults(&async_ctx);
   AddStatusMonitorWorker(&async_ctx.core);
   InitCyw43(wifi_country);
+  
+  //connection_monitor_worker
+  connection_monitor_worker.do_work = &connection_monitor_worker_fn;
+  connection_monitor_worker.user_data = NULL;
+  connection_monitor_worker.work_pending = false;
+  async_context_add_when_pending_worker(cyw43_arch_async_context(), &connection_monitor_worker);
 }
 
 /**
@@ -166,66 +193,11 @@ static void TurnWifiLedOff() {
   }
 }
 
-/**
- *  \brief Replacement of cyw43_arch_wifi_connect_timeout_ms()
- *  
- *  \param [in] ssid ssid string
- *  \param [in] pw WPA key string
- *  \param [in] auth Authentication Type
- *  \param [in] Connection Timeout in ms
- *  \param [out] Set to true if the connection is aborted by abortRequested flag
- *  
- *  \return Return PICO_OK if connection is successful.
- *  
- *  \details This function is modified from cyw43_arch_wifi_connect_timeout_ms()
- *  The original function fails to report CYW43_LINK_NONET
- */
-static int wifi_connect_timeout_ms(const char *ssid, const char *pw, uint32_t auth, uint32_t timeout_ms,bool* aborted_out) {
-  const absolute_time_t timeout = make_timeout_time_ms(timeout_ms);
-
-  int err = cyw43_arch_wifi_connect_bssid_async(ssid, NULL, pw, auth);
-  if (err) return err;
-
-  int status = CYW43_LINK_UP + 1;
-  while(status >= 0 && status != CYW43_LINK_UP) {
-      int new_status = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
-      if (new_status != status) {
-          status = new_status;
-          DEBUG_PRINTF("connect status: %d\n", status);
-      }
-      
-      if (status <0) {
-        break; //error occured. stop waiting
-      }        
-      
-      if (time_reached(timeout)) {
-          return PICO_ERROR_TIMEOUT;  //-2
-      }
-      
-      if (abortRequested) {
-        INFO_PRINTF("Aborted in wifi_connect_timeout_ms()\n"); 
-        *aborted_out = true;
-        return PICO_ERROR_CONNECT_FAILED;
-      }
-      
-      cyw43_arch_poll();
-      
-      /* Keep the Uthernet II serviced. This loop can run for 15 seconds. */
-      //U2_Net_ServicePoll() is a replacement of cyw43_arch_wait_for_work_until()
-      //It first calls U2_Net_ServicePoll() and wait at most 2ms for work
-      //to keep the Uthernet II serviced.
-      U2_Net_WaitForWork(timeout);
-  }
-  
-  if (status == CYW43_LINK_UP) {
-      return PICO_OK; // success
-  } else if (status == CYW43_LINK_BADAUTH) {
-      INFO_PRINTF("WIFI Connect Error: BADAUTH !!!!!!!!!!!\n");
-      return PICO_ERROR_BADAUTH;    //-7
-  } else {
-      return PICO_ERROR_CONNECT_FAILED;
-  }
-}
+/////////////////////////////////////////////////////////////////////
+//
+// WIFI Connection
+//
+/////////////////////////////////////////////////////////////////////
 
 /**
  *  \brief Abort ongoing WIFI connection
@@ -237,31 +209,58 @@ void RequestAbortOngoingWifiConnection() {
   abortRequested = true;
 }
 
+/**
+ *  \brief Check if an async wifi connection is being performed.
+ *  
+ *  \return true if an async connection is being performed.
+ *  
+ *  \details Check if an async wifi connection is being performed.
+ */
+bool WIFI_IsConnectAsyncActive(){
+  return asyncConnectRunning;
+}
 
 /**
- *  \brief ConnectToWifiBlocking() implementation
+ *  \brief Get the error code of last async WIFI connection
  *  
- *  \param [in] ssid WIFI SSID
- *  \param [in] wpakey WIFI Authentication Key
- *  \param [in] retry =WIFICONN_RETRY: If failed to connect, retry up to WIFI_MAX_ATTEMPT attempts. =WIFICONN_NORETRY: no retry upon connection failure.
- *  \return ERR_NONE if WIFI is connected. Otherwise, error code asctime
- *  defined in enum WifiConnectionError
+ *  \return Error Code as defined in enum WifiConnectionError
  *  
- *  \details This function is originally a member function of CUDPTask. To implement Uthernet-II emulation,
- *  this function becomes a separate C function so that Uthernet-II code can also call it.
+ *  \details return WIFI_CONNECTED if last connection is successfuly.
+ *  But the connection may drop afterwards. Call WIFI_GetStatus() to get
+ *  the current WIFI connection status. 
  */
-static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, const char* wpakey, const enum WifiConnectionRetry retry) {
-  int errorcode, link_status;
-  uint32_t delay;
-  int attempt=0;  
-  
-  //Reset abortRequest flag
+enum WifiConnectionError WIFI_GetError(){
+  return wifiConnectionError;
+}
+
+/**
+ *  \brief Start an async WIFI connection
+ *  
+ *  \return true if an aync connection has been started
+ *  
+ *  \details After the connection has been started, call WIFI_IsConnectAsyncActive() to check
+ *  if the connection has finished. Then, call WIFI_GetError() to get the error code.
+ */
+bool WIFI_Connect_Async(){
+  //Async Connect already Running?
+  if (asyncConnectRunning) {
+    INFO_PRINTF("WIFI_Connect_Async(): Async Connect already running. Don't start another connection.\n");
+    return false;
+  }
   abortRequested = false;
-    
-  //Already connected?
+
+  //It is possible that another CPU core modifies ssid or wpakey when we connect.
+  //So, we make a local copy of them first.
+  char ssid[SSIDLEN+1];
+  char wpakey[WPAKEYLEN+1];
+  CopyWifiAuthentication(ssid,wpakey);  
+  
+  //Already Connected?
   if (IsWifiConnected()) {
-    DEBUG_PRINTF("WIFI already connected\n");
-    return ERR_NONE;
+    DEBUG_PRINTF("WIFI_Connect_Async(): WIFI already connected\n");
+    assert(wifiConnectionError == WIFI_ERR_CONNECTED);  //wifiConnectionError should be WIFI_ERR_CONNECTED
+    wifiConnectionError = WIFI_ERR_CONNECTED;           //In release build, set wifiConnectionError to WIFI_ERR_CONNECTED anyway
+    return false;
   } else {
     //WIFI disconnected now. Have we connected to WIFI before?
     if (wifiStatus == WIFI_CONNECTED) {
@@ -270,14 +269,14 @@ static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, cons
       ReinitCyw43();
     }
   }
-
+  
   //If SSID is empty, don't proceed
   if (ssid[0]=='\0') {
     INFO_PRINTF("SSID not set\n");
-    return ERR_SSIDNOTSET;
-  } else {
-    DEBUG_PRINTF("SSID=%s\n",ssid);  
-  }
+    wifiConnectionError = WIFI_ERR_SSIDNOTSET;
+    return false;
+  } 
+  INFO_PRINTF("WIFI_Connect_Async(): SSID=%s\n",ssid);  
   
   //If wpakey is empty, use CYW43_AUTH_OPEN
   uint32_t authType;
@@ -288,58 +287,107 @@ static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, cons
     authType = CYW43_AUTH_WPA3_WPA2_AES_PSK;
   }  
   
-  //Try to connect
-  do {
-    DEBUG_PRINTF("\nConnecting to Wifi Attempt:#%d\n",attempt+1);
-    
-    bool aborted = false;
-    errorcode = wifi_connect_timeout_ms(ssid, wpakey, authType, 15000, &aborted);
+  const int err = cyw43_arch_wifi_connect_async(ssid, wpakey, authType);
+  if (err !=0) {
+    INFO_PRINTF("WIFI_Connect_Async(): cyw43_arch_wifi_connect_async() failed\n");
+    return false;
+  } else {
+    asyncConnectRunning = true;
+    wifiStatus = WIFI_CONNECTING;
+    wifiConnectionError = WIFI_ERR_CONNECTING;
+    state.timeout_at = make_timeout_time_ms(CONNECTION_TIMEOUT_MS);
+    state.last_link_status = INVALID_LINK_STATUS;
+    connection_monitor_worker.user_data = &state;
+    async_context_set_work_pending(cyw43_arch_async_context(), &connection_monitor_worker);
+    TRACE_PRINTF("WIFI_Connect_Async(): connecting\n");
+    return true;
+  }
+  //unreachable
+  assert(0);
+}
 
-    //wifi_connect_timeout_ms() aborted by abortRequested flag?
-    if (aborted) {
-      abortRequested = false;
-      return ERR_ABORTED;
-    }
-    
-    link_status = cyw43_tcpip_link_status (&cyw43_state, CYW43_ITF_STA);
-    DEBUG_PRINTF("link_status=%d\n",link_status);
-    
-    if (errorcode ==0 && link_status==CYW43_LINK_UP) {
-      DEBUG_PRINTF("WIFI connected\n");
-      DEBUG_PRINTF("IP address: %s\n", ip4addr_ntoa(netif_ip4_addr(&cyw43_state.netif[CYW43_ITF_STA])));
-      DEBUG_PRINTF("Gateway: %s\n", ip4addr_ntoa(netif_ip4_gw(&cyw43_state.netif[CYW43_ITF_STA])));      
-      DEBUG_PRINTF("Netmask: %s\n", ip4addr_ntoa(netif_ip4_netmask(&cyw43_state.netif[CYW43_ITF_STA])));      
-      DEBUG_PRINTF("DNS Server: %s\n", ip4addr_ntoa(dns_getserver(0)));
-           
-      return ERR_NONE;  //success
-    } else {
-      DEBUG_PRINTF("wifi_connect errorcode = %d\n",errorcode);
-    }
-    
-    //Delay between retries varies. 
-    if (attempt ==0) delay = 1000;
-    else delay = 15000;
-    ++attempt;
-    
-    if (retry==WIFICONN_RETRY && attempt<WIFI_MAX_ATTEMPT) {
-      DEBUG_PRINTF("Delaying %dms\n",delay);
-      absolute_time_t until = make_timeout_time_ms(delay);
-      
-      do {
-        sleep_ms(1);
-        U2_Net_ServicePoll(); 
-        cyw43_arch_poll();
-        if (abortRequested) {
-          INFO_PRINTF("ConnectToWifiBlockingImpl() aborted during delay between connection attempts\n");
-          abortRequested = false;
-          return ERR_ABORTED;
-        }
-      }while(!time_reached(until));
-    }
+/**
+ *  \brief Connect to WIFI. No return until WIFI connection attempt finishes.
+ *  
+ *  \return Error Code as defined in enum WifiConnectionError
+ *  
+ *  \details Don't call from async worker since cyw43_arch_poll() is used in this function.
+ */
+enum WifiConnectionError WIFI_Connect_Blocking(){
+  //Return WIFI_ERR_CONNECTED if WIFI is already connected.
+  if (IsWifiConnected()) {
+    DEBUG_PRINTF("WIFI_Connect_Blocking(): WIFI already connected\n");
+    assert(wifiConnectionError == WIFI_ERR_CONNECTED);  //wifiConnectionError should be WIFI_ERR_CONNECTED
+    wifiConnectionError = WIFI_ERR_CONNECTED;           //In release build, set wifiConnectionError to WIFI_ERR_CONNECTED anyway
+    goto exit;
+  }
+  
+  //No need to call WIFI_Connect_Async() if it is already running
+  if (!WIFI_IsConnectAsyncActive()) {
+    WIFI_Connect_Async();
+  }
+  
+  //wait until Connect Async finishes
+  while(asyncConnectRunning) {
+    tight_loop_contents();
+    cyw43_arch_poll();
+  }
 
-  }while(retry==WIFICONN_RETRY && attempt<WIFI_MAX_ATTEMPT);
+exit:;
+  //Get error code and return it
+  const enum WifiConnectionError error = WIFI_GetError();
+  TRACE_PRINTF("WIFI_Connect_Blocking() return value = %d\n",error);
+  return error; 
+}
 
 
+/**
+ *  \brief Monitor the progress of async WIFI connection
+ *  
+ *  \param [in] context Associated async context
+ *  \param [in] worker Associated async context worker
+ *  
+ *  \details It calls cyw43_tcpip_link_status() to get the current link status. There are 4 scenarios
+ *  - connection succeeded.
+ *  - Error or timeout
+ *  - Aborted by another core
+ *  - Nothing happened 
+ *  
+ */
+static void connection_monitor_worker_fn(__unused async_context_t *context, async_when_pending_worker_t *worker){
+  const int new_link_status = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
+  WC_T *state = (WC_T*)worker->user_data;
+  bool completed = false;
+  
+  //Any change to link status?
+  if (state->last_link_status != new_link_status) {
+    state->last_link_status = new_link_status;
+    DEBUG_PRINTF("connect status: %d\n", new_link_status);
+  }
+  
+  //
+  // Connected?
+  //
+  if (new_link_status == CYW43_LINK_UP) {
+    DEBUG_PRINTF("WIFI connected\n");
+    DEBUG_PRINTF("IP address: %s\n", ip4addr_ntoa(netif_ip4_addr(&cyw43_state.netif[CYW43_ITF_STA])));
+    DEBUG_PRINTF("Gateway: %s\n", ip4addr_ntoa(netif_ip4_gw(&cyw43_state.netif[CYW43_ITF_STA])));      
+    DEBUG_PRINTF("Netmask: %s\n", ip4addr_ntoa(netif_ip4_netmask(&cyw43_state.netif[CYW43_ITF_STA])));      
+    DEBUG_PRINTF("DNS Server: %s\n", ip4addr_ntoa(dns_getserver(0)));
+         
+    wifiStatus = WIFI_CONNECTED;
+    wifiConnectionError = WIFI_ERR_CONNECTED;  //success
+    TurnWifiLedOn();
+    completed = true;
+    TRACE_PRINTF("Posting EVENT_JUST_CONNECTED\n");
+    struct event_t event={.type=EVENT_JUST_CONNECTED, .data=0};
+    event_queue_push_timeout_us(&event, 10);
+    goto exit;
+  } 
+  
+  //
+  //Connection Error or timeout
+  //
   //Test Result:
   //On TP-Link TL-WR741 Router
   //If AuthType is incorrect, CYW43_LINK_FAIL is returned. 
@@ -353,81 +401,75 @@ static enum WifiConnectionError ConnectToWifiBlockingImpl(const char* ssid, cons
   //If DHCP is disabled, CYW43_LINK_NOIP is returned.  
   //
   //So, we map CYW43_LINK_BADAUTH, CYW43_LINK_JOIN and CYW43_LINK_FAIL to ERRBADAUTH
+  if (state->last_link_status<0 || time_reached(state->timeout_at)) {
+    switch(state->last_link_status) {
+      case CYW43_LINK_NONET:
+        wifiConnectionError = WIFI_ERR_NONET;
+        break;
+      case CYW43_LINK_BADAUTH:
+      case CYW43_LINK_JOIN:
+      case CYW43_LINK_FAIL:
+        if (state->last_link_status == CYW43_LINK_BADAUTH) INFO_PRINTF("WIFI Connect Error: BADAUTH !!!!!!!!!!!\n");
+        wifiConnectionError = WIFI_ERR_BADAUTH;
+        break;
+      case CYW43_LINK_NOIP:
+        wifiConnectionError = WIFI_ERR_NOIP;
+        break;
+      default:
+        //WIFI Not connected due to other reasons or timeout
+        wifiConnectionError = WIFI_ERR_NOTCONNECTED;
+    }
+    goto failed;
+  }
+  
+  //
+  //Abort Requested?
+  //
+  if (abortRequested) {
+    abortRequested = false;
+    wifiConnectionError = WIFI_ERR_ABORTED;
+    goto failed;
+  }
+  
+  //
+  //Nothing happened, keep running this worker
+  //
+  assert(completed == false);
+  goto exit;
+  
+failed:
+    assert(wifiConnectionError != WIFI_ERR_CONNECTED);
+    TurnWifiLedOff();
+    ReinitCyw43();
+    INFO_PRINTF("WIFI_Connect_Async() failed error=%d\n",wifiConnectionError);
+    wifiStatus = WIFI_DISCONNECTED;
+    TRACE_PRINTF("Posting EVENT_CONNECTION_FAILED\n");
+    struct event_t event={.type=EVENT_CONNECTION_FAILED, .data=0};
+    event_queue_push_timeout_us(&event, 10);
+    completed = true;
+    //fall-through to exit:
 
-  if (link_status == CYW43_LINK_NONET) {
-    return ERR_NONET;
-  } else if (link_status == CYW43_LINK_BADAUTH || link_status == CYW43_LINK_JOIN || link_status == CYW43_LINK_FAIL) {
-    return ERR_BADAUTH;
-  } else if (link_status == CYW43_LINK_NOIP) {
-    return ERR_NOIP;
-  } 
-
-  //WIFI Not connected due to other reasons
-  return ERR_WIFINOTCONNECTED;
+exit:
+  if (completed) {
+    assert(wifiConnectionError!=WIFI_ERR_CONNECTING);
+    assert(wifiStatus==WIFI_DISCONNECTED || wifiStatus==WIFI_CONNECTED);
+    asyncConnectRunning = false;
+  } else {
+    //Run this worker again
+    async_context_set_work_pending(cyw43_arch_async_context(), &connection_monitor_worker);
+  }
 }
-
 /* For reference
-#define CYW43_LINK_DOWN         (0)     ///< link is down
-#define CYW43_LINK_JOIN         (1)     ///< Connected to wifi
-#define CYW43_LINK_NOIP         (2)     ///< Connected to wifi, but no IP address
-#define CYW43_LINK_UP           (3)     ///< Connect to wifi with an IP address
-#define CYW43_LINK_FAIL         (-1)    ///< Connection failed
-#define CYW43_LINK_NONET        (-2)    ///< No matching SSID found (could be out of range, or down)
-#define CYW43_LINK_BADAUTH      (-3)    ///< Authenticatation failure
+#define CYW43_LINK_DOWN         (0)     // link is down
+#define CYW43_LINK_JOIN         (1)     // Connected to wifi
+#define CYW43_LINK_NOIP         (2)     // Connected to wifi, but no IP address
+#define CYW43_LINK_UP           (3)     // Connect to wifi with an IP address
+#define CYW43_LINK_FAIL         (-1)    // Connection failed
+#define CYW43_LINK_NONET        (-2)    // No matching SSID found (could be out of range, or down)
+#define CYW43_LINK_BADAUTH      (-3)    // Authentication failure
 */
 
 
-/**
- *  \brief Connect to WIFI network
- *  
- *  \param [in] retry =WIFICONN_RETRY: If failed to connect, retry up to WIFI_MAX_ATTEMPT attempts. =WIFICONN_NORETRY: no retry upon connection failure.  
- *  \return ERR_NONE if WIFI is connected. Otherwise, error code asctime
- *  defined in enum WifiConnectionError
- *  
- *  \details This is a wrapper function of ConnectToWifiBlockingImpl. It sets up wifiStatus before
- *  and after calling ConnectToWifiBlockingImpl().
- *  This is a blocking call. It may take a few tens of seconds to complete.
- *  
- */
-enum WifiConnectionError ConnectToWifiBlocking(const enum WifiConnectionRetry retry) {
-  wifiStatus = WIFI_CONNECTING;
-
-  //It is possible that another core modifies ssid or wpakey when we connect.
-  //So, we make a local copy of them first.
-  char ssid[SSIDLEN+1];
-  char wpakey[WPAKEYLEN+1];
-  CopyWifiAuthentication(ssid,wpakey);  
-  
-  //Connect to WIFI
-  enum WifiConnectionError result = ConnectToWifiBlockingImpl(ssid, wpakey, retry);
-  
-  //Check the result
-  if (result == ERR_NONE) {
-    wifiStatus = WIFI_CONNECTED;
-    TurnWifiLedOn();
-    ResetWifiConnectionPoll();
-  } else if (result == ERR_ABORTED) {
-    wifiStatus = WIFI_DISCONNECTED;
-    ReinitCyw43();
-  }
-  else {
-    wifiStatus = WIFI_DISCONNECTED;
-    TurnWifiLedOff();
-  }
-  
-  //Post EVENT_JUST_CONNECTED or EVENT_CONNECTION_FAILED event
-  struct event_t event = {0};
-  if (wifiStatus == WIFI_CONNECTED) {
-    TRACE_PRINTF("Posting EVENT_JUST_CONNECTED\n");
-    event.type = EVENT_JUST_CONNECTED;
-  } else {
-    TRACE_PRINTF("Posting EVENT_CONNECTION_FAILED\n");
-    event.type = EVENT_CONNECTION_FAILED;
-  }
-  event_queue_push_timeout_us(&event, 10);
-    
-  return result;
-}
 
 
 /////////////////////////////////////////////////////////////////////
@@ -448,7 +490,7 @@ static async_at_time_worker_t status_monitor;
  *  the WIFI LED. If the WIFI is already connected, it checks if the connection is still up.
  *  If not, it set wifiStatus to WIFI_DISCONNECT and re-init CYW43 library for next connection
  */
-static void StatusMonitorFn(__unused async_context_t *context, async_at_time_worker_t *worker) {
+static void StatusMonitorFn(async_context_t *context, async_at_time_worker_t *worker) {
   //reschedule next run
   async_context_add_at_time_worker_in_ms(context, worker, STATUS_MONITOR_INTERVAL_MS);
   
@@ -589,15 +631,21 @@ void WifiConnectionPoll_Blocking() {
   } else {
     //WIFI Disconnected. Try to reconnect to WIFI
     DEBUG_PRINTF("WifiConnectionPoll_Blocking() Disconnected. Try to reconnect retryCount=%d\n",retryCount);
-    enum WifiConnectionError result = ConnectToWifiBlocking(WIFICONN_NORETRY);
+    enum WifiConnectionError result = WIFI_Connect_Blocking();
     
-    if (result != ERR_NONE) {
+    if (result != WIFI_ERR_NONE) {
       ++retryCount;
     }    
   }
   
   ScheduleNextRun();
 }
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+
+
 
 
 

@@ -7,8 +7,8 @@ extern "C" {
 
 void WifiScanServiceEventHandler(const uint32_t event_type, const uint32_t event_data);
 
-void ReconnectWifiIfDown_Blocking();
-void ReconnectWifi_IPC(const uint32_t ipcMsgData);
+void ReconnectWifiIfDownBlocking();
+void ReconnectWifiViaEvent(const uint32_t ipcMsgData);
 
 void lwip_net_access_init();
 void lwip_net_access_begin();

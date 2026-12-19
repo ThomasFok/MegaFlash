@@ -5,16 +5,20 @@
 extern "C" {
 #endif
 
-//Return code of ConnectToWifiBlocking()
+//Return code of WIFI_Connect_Blocking() and WIFI_GetError()
 //see udptask.h
 enum WifiConnectionError {
-  ERR_NONE,             //WIFI is connected
-  ERR_SSIDNOTSET,       //SSID string is empty
-  ERR_NONET,            //No matching SSID
-  ERR_BADAUTH,          //Authentication Problem
-  ERR_NOIP,             //DHCP problem
-  ERR_WIFINOTCONNECTED, //Other Problems
-  ERR_ABORTED           //Aborted during delay between connection attempts
+  WIFI_ERR_NONE,             //WIFI is connected
+  WIFI_ERR_SSIDNOTSET,       //SSID string is empty
+  WIFI_ERR_NONET,            //No matching SSID
+  WIFI_ERR_BADAUTH,          //Authentication Problem
+  WIFI_ERR_NOIP,             //DHCP problem
+  WIFI_ERR_NOTCONNECTED,     //Other Problems
+  WIFI_ERR_ABORTED,          //Aborted during delay between connection attempts
+  WIFI_ERR_CONNECTING,       //Connecting to WIFI networks.
+  
+  //Alias of WIFI_ERR_NONE
+  WIFI_ERR_CONNECTED=WIFI_ERR_NONE
 };
 
 enum WifiConnectionStatus {
@@ -29,14 +33,23 @@ enum WifiConnectionRetry {
 };
 
 void InitWifiConnection(const uint32_t wifi_country);
-enum WifiConnectionStatus GetWifiStatus();
-bool IsWifiConnected();
+enum WifiConnectionStatus WIFI_GetStatus();
+enum WifiConnectionError WIFI_GetError();
+bool WIFI_Connect_Async(); 
+bool WIFI_IsConnectAsyncActive();
+enum WifiConnectionError WIFI_Connect_Blocking();
 
+bool IsWifiConnected();
 void RequestAbortOngoingWifiConnection();
-enum WifiConnectionError ConnectToWifiBlocking(const enum WifiConnectionRetry retry);
 
 void ResetWifiConnectionPoll();
 void WifiConnectionPoll_Blocking();
+
+
+
+
+
+
 
 
 #ifdef __cplusplus
