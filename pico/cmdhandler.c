@@ -1393,7 +1393,7 @@ static void DoTFTPStatus() {
 
   uint32_t pbMaxValue = parameterBuffer[2];
   
-  //Clear DataBuffer in background
+  //Clear DataBuffer
   //DONT use DMA. It causes conflict with flash.c
   memset(dataBuffer,0,DATABUFFERSIZE);
   
