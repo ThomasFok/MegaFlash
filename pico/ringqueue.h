@@ -8,6 +8,7 @@
 #include <utility>
 #include <cassert>
 #include <type_traits>
+#include <atomic>
 
 /******************************************************************************************
 Queue template class
@@ -30,24 +31,8 @@ false. Then, read the first element at the queue by front() method. It returns a
 the first packet. After processing the packet data, call pop() method to remove it from
 the queue.
 
-The implementation uses a flag to determine if the buffer is full. It works pretty well in
-single provider-single consumer model. For example, the udp_recv_callback() is the only
-data provider. It only modifies head index and the index is updated after data are stored
-in the queue. Similary, event loop is the only consumer. It only modifies tail index. They
-don't have concurrency problems.
-
-But the full flag is updated by both provider and consumer. If the buffer is full or empty,
-either provider or consumer is forbidden to access the buffer. So, there is no concurrency
-problem. If the buffer is neither full nor empty, it means head!=tail. Assume Add() and
-Remove() operations are overlapped.  The full flag may not have the correct value due to
-lack of locking. Bit when both operations are completed, the buffer is still neither full
-nor empty. Since (head==tail) is checked in full() and empty() methods, both methods
-will return true. So, no lock or synchroniztion is needed even LWIP is in interrupt-driven
-mode.
-
-volatile vs atomic
-Due to the mechanism stated above, head,tail and full variables are volatile instead of
-atomic.
+The implementation uses a count_ variable to store number of items in the queue and
+determines the queue is full or empty. The count_ variable is atomic.
 
 Reference:
 https://embeddedartistry.com/blog/2017/05/17/creating-a-circular-buffer-in-c-and-c/
@@ -58,7 +43,7 @@ class ringqueue {
     static_assert((QUEUESIZE&(QUEUESIZE - 1)) == 0, "QUEUESIZE should be power of 2");
     static_assert(std::is_move_assignable<T>::value, "Type T must be move assignable");
 public:
-  ringqueue():head_(0), tail_(0), full_(false) {}
+  ringqueue():head_(0), tail_(0), count_(0) {}
 
   //Disable copy and move semantics
   ringqueue(const ringqueue&) = delete;
@@ -70,12 +55,10 @@ public:
   //Caller must ensure full() is false before calling
   void push(T&& newitem) {
     assert(!full());
-
-    auto head = head_;  //to reduce reading from volatile variable
-    buf_[head] = std::move(newitem);
-    head = (head + 1) % QUEUESIZE;  //calculate newhead
-    head_ = head;
-    full_ = (head == tail_);
+    
+    ++count_;   //atomic
+    buf_[head_] = std::move(newitem);
+    head_ = (head_ + 1) % QUEUESIZE;  //calculate newhead
   }
 
   //Returns a reference to the first element in the queue
@@ -102,22 +85,22 @@ public:
     }
 
     tail_ = (tail_ + 1) % QUEUESIZE;
-    full_ = false;
+    --count_; //atomic
   }
 
   bool empty() const {
-    return (head_ == tail_) && !full_; //Check both conditions to make the buffer lock-free
+    return (count_ == 0);
   }
 
   bool full() const {
-    return (head_ == tail_) && full_;  //Check both conditions to make the buffer lock-free
+    return (count_ == QUEUESIZE);
   }
 
 private:
   T buf_[QUEUESIZE];
-  volatile size_t head_;
-  volatile size_t tail_;
-  volatile bool full_;
+  size_t head_;
+  size_t tail_;
+  std::atomic_uint32_t count_;  //Number of items in the queue
 
 public:
   //A RAII helper class to call pop() method.
