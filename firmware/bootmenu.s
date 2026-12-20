@@ -202,8 +202,8 @@ nextmsg:        sta tmpptr+1    ;High Byte of addr
                 pha             ;Save the keyboard input
                 jsr appleii     ;Clear Screen and Show Apple II to
                                 ;give instant feedback to user
-                pla             ;Restore the keyboard input
                 sta clraltchar  ;Disable MouseText
+                pla             ;Restore the keyboard input
                 
                 ;Esc key to reboot
                 cmp #27|$80
@@ -344,7 +344,7 @@ NFMSGLEN        = (*-notfoundmsg)
 ;--------------------------
 ;getkey
 ;A small routine to get keyboard input
-;It also displays time regularly.
+;It also displays time and WIFI status regularly.
 getkeyloop:         
                 lda acia1cmd    ;Touch slot 1 ($C09A) to slow down on IIC+ and IIC with ZIP CHIP
 
@@ -418,6 +418,7 @@ displaystatus:
                 lda mfexist
                 bne rts0
 
+                ;Show Time
                 lda #CMD_GETTIMESTR
                 jsr execute
          
@@ -425,6 +426,7 @@ displaystatus:
                 ldx #32
                 jsr showstatusstr
                 
+                ;Show WIFI Status (Pico Firmware V1.3+)
                 lda #CMD_GETWIFISTATUS
                 jsr execute
                 bvs rts0        ;CMD_GETWIFISTATUS not supported before Pico V1.3. Don't show the string if error
