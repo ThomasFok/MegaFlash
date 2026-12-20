@@ -18,7 +18,7 @@ static VolInfo_t volInfo;  //Data structure returned by CMD_GETVOLINFO command
 
 /////////////////////////////////////////////////////////////////////
 // Replace cgetc()
-// Call DisplayTime() regularly while waiting for a key
+// Call DisplayStatus() regularly while waiting for a key
 //
 // output: char - key pressed
 //
@@ -26,7 +26,7 @@ char cgetc_showclock() {
   static_local uint16_t count;  
   
   do {
-    if (count==0) DisplayTime();    
+    if (count==0) DisplayStatus();    
     ++count;
   }while(!kbhit());
 

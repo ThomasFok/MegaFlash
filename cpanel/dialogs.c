@@ -130,7 +130,7 @@ void ShowEraseSettingsDialog() {
     DriveMapping(false);  //EraseAllSettings() disable RAMDisk. Disable drive mapping to make sure we can access
                           //to all drives
     LoadConfig();   //Reload Config
-    DisplayTime();  //Timezone may have changed. Update the clock
+    DisplayStatus();  //Timezone may have changed. Update the clock
     
     cputs(strDone);  
     gotoxy(18,6);

@@ -14,7 +14,7 @@
                 
 
                 .export _SendCommand,_GetInfoString,_GetUnitCount,_EraseDisk,_FormatDisk,_GetVolInfo
-                .export _TestWifi,_EraseAllSettings,_GetUnitBlockCount,_DriveMapping,_DisplayTime,_ClearTime
+                .export _TestWifi,_EraseAllSettings,_GetUnitBlockCount,_DriveMapping,_DisplayStatus,_ClearStatus
                 .export _SaveSetting,_LoadSetting,_PrintStringFromDataBuffer
                 .export _CopyStringToDataBuffer,_CopyStringFromDataBuffer
                 .export _StartTFTP,_GetTFTPStatus
@@ -342,25 +342,41 @@ _DriveMapping:
 
 
 ;/////////////////////////////////////////////////////////
-; void __fastcall__ DisplayTime()
-; Get Time String from MegaFlash and display
-; the time at the bottom right corner of the screen
+; void __fastcall__ DisplayStatus()
+; Get Time and WIFI status String from MegaFlash and display
+; them at bottom line of the screen.
 ; All the formatting of the string is performed by Pico.
 ; The routine just copies the result to screen memory.
 ;       
-_DisplayTime:   
+_DisplayStatus:   
 .ifndef TESTBUILD
+                ;Show Time
                 lda #CMD_GETTIMESTR
                 jsr execute
- 
+         
                 ;Copy the result to screen memory
+                ldx #32
+                jsr showstatusstr
+                
+                ;Show WIFI Status (Pico Firmware V1.3+)
+                lda #CMD_GETWIFISTATUS
+                jsr execute
+                bvs rts0        ;CMD_GETWIFISTATUS not supported before Pico V1.3. Don't show the string if error
                 ldx #0
-:               lda paramreg
-                sta $7D0+32,x   ;x=32, y=23
+                ;fall-through to showstatusstr
+                
+;--------------------------------------------------------------------
+; Show a pre-formatted string from parameter buffer to status line
+; by copying character codes directly to screen memory.
+; x = screen horizontal offset
+;                    
+showstatusstr:
+@loop:          lda paramreg
+                beq rts0
+                sta $7D0,x   
                 inx
-                cpx #8
-                bne :-
-                rts
+                bra @loop
+rts0:           rts
 .else
                 ldx #0
 :               lda @timstr,x
@@ -375,12 +391,12 @@ _DisplayTime:
 
 
 ;/////////////////////////////////////////////////////////
-; void __fastcall__ ClearTime()
+; void __fastcall__ ClearStatus()
 ; Clear the time from screen
 ;
-_ClearTime:     lda #' '|$80
-                ldx #7
-:               sta $7D0+32,x
+_ClearStatus:   lda #' '|$80
+                ldx #39
+:               sta $7D0,x
                 dex
                 bpl :-
                 rts
