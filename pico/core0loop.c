@@ -106,13 +106,6 @@ static void Core0LoopPicoW() {
  *  
  *  \details Handle the event. Don't return until the handlers finish.
  *  
- *  For WifiTest and TFTP tasks, both of them are executed from Control Panel
- *  and no Apple program can access Uthernet II at the same time. So, it is
- *  ok to not serve Uthernet II  while executing the IPC command.
- *  
- *  For ReconnectWifi, all network access will fail anyway if WIFI is not connected
- *  So, it is also ok not to serve the Uthernet while execute EVENT_RUN_RECONNECTWIFI_CORE0 command.
- *  
  */
 static void DispatchEvent(const struct event_t* event) {
   //These events are related to one single handler
@@ -124,7 +117,7 @@ static void DispatchEvent(const struct event_t* event) {
       ExecuteTFTP(event->data /*taskid*/);
       return;
     case EVENT_RUN_RECONNECTWIFI_CORE0:
-      ReconnectWifiViaEvent(event->data);
+      ReconnectWifiViaEventBlocking(event->data);
       return;
     case EVENT_SSID_FOUND:
       if (!IsWifiConnected()) WIFI_Connect_Async(); 
