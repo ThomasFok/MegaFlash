@@ -434,8 +434,8 @@ displaystatus:
                 ;fall-through to showstatusstr
                 
 ;--------------------------------------------------------------------
-; Show a pre-formatted string from parameter buffer to status
-; then display on screen by copying to screen memory
+; Show a pre-formatted string from parameter buffer to status line
+; by copying character codes directly to screen memory.
 ; x = screen horizontal offset
 ;                    
 showstatusstr:
