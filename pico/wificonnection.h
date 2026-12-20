@@ -38,15 +38,12 @@ enum WifiConnectionError WIFI_GetError();
 bool WIFI_Connect_Async(); 
 bool WIFI_IsConnectAsyncActive();
 enum WifiConnectionError WIFI_Connect_Blocking();
+void WIFI_Disconnect();
 
 bool IsWifiConnected();
 void RequestAbortOngoingWifiConnection();
 
-void ResetWifiConnectionPoll();
-void WifiConnectionPoll_Blocking();
-
-
-
+void WifiReconnectServiceEventHandler(const uint32_t event_type, const uint32_t event_data);
 
 
 

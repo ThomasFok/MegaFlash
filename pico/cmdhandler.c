@@ -766,6 +766,7 @@ static void DoEraseUserSettings() {
   
   EraseUserSettingsFromFlash();
   Reconfig();  //User Config changed.
+  InformCore0NtpClientEnabledChanged();
   
   ClearError();
 }
@@ -785,6 +786,7 @@ static void DoEraseWifiSettings() {
   
   EraseWifiSettingsFromFlash();
   Reconfig();  //User Config changed.  
+  InformCore0WifiSettingChanged();
   
   ClearError();
 }
@@ -823,6 +825,8 @@ static void DoEraseAllSettings() {
   
   EraseAllSettingsFromFlash();
   Reconfig();  //User Config changed.
+  InformCore0WifiSettingChanged();
+  InformCore0NtpClientEnabledChanged();
   
   ClearError();
 }

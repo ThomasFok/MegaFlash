@@ -119,9 +119,6 @@ static void DispatchEvent(const struct event_t* event) {
     case EVENT_RUN_RECONNECTWIFI_CORE0:
       ReconnectWifiViaEventBlocking(event->data);
       return;
-    case EVENT_SSID_FOUND:
-      if (!IsWifiConnected()) WIFI_Connect_Async(); 
-      return;
     default:
       break;
   }
@@ -129,6 +126,7 @@ static void DispatchEvent(const struct event_t* event) {
   //These Handlers responses to multiple events.
   //Pass all unhandled events to these handler.
   WifiScanServiceEventHandler(event->type, event->data);
+  WifiReconnectServiceEventHandler(event->type, event->data);
   NtpServiceEventHandler(event->type, event->data);
 }
 

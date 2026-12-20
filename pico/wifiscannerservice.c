@@ -27,7 +27,7 @@
 //It takes 500-1000ms to complete a WIFI scan. Check if scan is completed every 61ms (prime nubmer)
 #define SCAN_MONITOR_INTERVAL_MS  (61)
 #define INTERVAL_BETWEEN_SCANS_MS (20*1000) //wait 20 seconds between two scans
-#define DELAY_AFTER_DISCONNECTED  (10*1000) //wait 10 seconds after WIFI is disconnected 
+#define DELAY_AFTER_DISCONNECTED  (15*1000) //wait 15 seconds after WIFI is disconnected 
 
 ///////////////////////////////////////////////////////////
 //

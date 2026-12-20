@@ -469,6 +469,16 @@ exit:
 #define CYW43_LINK_BADAUTH      (-3)    // Authentication failure
 */
 
+/**
+ *  \brief Disconnect from WIFI network
+ *  
+ *  \details Disconnect from WIFI immediately.
+ */
+void WIFI_Disconnect() {
+  INFO_PRINTF("Disconnecting from WIFI.\n");
+  ReinitCyw43();
+  wifiStatus = WIFI_DISCONNECTED;
+}
 
 
 
@@ -551,101 +561,64 @@ static void AddStatusMonitorWorker(async_context_t *context) {
 
 
 
+
 /////////////////////////////////////////////////////////////////////
 //
-// WifiConnectionPoll_Blocking()
-//
-// Called by core 0 main loop to check if WIFI is connected.
-// If disconnected, it tries to reconnect to WIFI.
-// The process may take 20 seconds. So, this is a blocking call.
+// WIFI Reconnect Service
 //
 /////////////////////////////////////////////////////////////////////
-static absolute_time_t nextRunAt = 0;
-static uint32_t retryCount = 0;
+static uint32_t failureCount = 0;
+static absolute_time_t nextWifiConnectionAttemptAt = 0;
 
 /**
  *  \brief Get delay between retrying reconnection to WIFI
  *  
  *  \return delay time in ms
  *  
- *  \details The delay time depends on retry count. If we keep failing connecting to WIFI,
- *  the delay time increase to avoid connecting to WIFI router continuously .
- */
-static uint32_t GetDelayBetweenRetry_ms() {
-    if (retryCount == 0)    return  10*1000; //delay when WIFI is connected
-    if (retryCount <=2)     return  15*1000; //delay after 1st and 2nd retry
-    else if (retryCount<=4) return  30*1000; //delay after 3rd and 4th retry
-    else if (retryCount<=6) return  60*1000; //delay after 5th and 6th retry
-    else                    return 180*1000; //dealy after subsequent retry
-}
-
-
-/**
- *  \brief Schedule Next Run of Checking WIFI connection
+ *  \details The delay time depends on failure count. If we keep failing connecting to WIFI,
+ *  the delay time increase to avoid connecting to WIFI router continuously.
  *  
- *  \details Schedule Next Run of Checking WIFI connection
+ *  This is the minimum delay between two WIFI connection attempts. WifiReconnectServiceEventHandler()
+ *  won't start an WIFI connection until EVENT_SSID_FOUND is received.
  */
-static void ScheduleNextRun() {
-  const uint32_t delay_ms = GetDelayBetweenRetry_ms();
-  nextRunAt = make_timeout_time_ms(delay_ms);
-  TRACE_PRINTF("Schedule Next WifiConnectionPoll_Blocking() after %dms\n", delay_ms);
+static uint32_t GetDelayBetweenRetry_ms(const uint32_t failureCount) {
+    if      (failureCount<=2) return  15*1000; //delay after 1st and 2nd retry
+    else if (failureCount<=4) return  30*1000; //delay after 3rd and 4th retry
+    else if (failureCount<=6) return  60*1000; //delay after 5th and 6th retry
+    else if (failureCount<=8) return 180*1000; //delay after 7th and 8th retry
+    else                      return 600*1000; //delay thereafter
 }
 
 /**
- *  \brief Reset variables associated WifiConnectionPoll_Blocking()
+ *  \brief Brief description
  *  
- *  \details Should be called when WIFI is connected successfuly to reset retryCount to 0.
- */
-void ResetWifiConnectionPoll() {
-  retryCount = 0;
-  ScheduleNextRun();
-}
-
-/**
- *  \brief Check WIFI connection regularly and try to reconnect if connection is dropped.
+ *  \param [in] event_type Event Type
+ *  \param [in] event_data Event Data (not used)
  *  
- *  \details Should be called in main loop of core 0. WIFI connection attempt may take 20 seconds
- *  So, this is a blocking call and should not be called in async context worker function.
+ *  \details More details
  */
-void WifiConnectionPoll_Blocking() {
-  //First call to WifiConnectionPoll_Blocking()
-  //Call ResetWifiConnectionPoll() to schedule the next run time
-  if (nextRunAt == 0) {
-    ResetWifiConnectionPoll();
-    return;
+void WifiReconnectServiceEventHandler(const uint32_t event_type, const uint32_t event_data) {
+  switch(event_type) {
+    case EVENT_JUST_CONNECTED:
+      failureCount = 0;
+      break;
+    case EVENT_CONNECTION_FAILED:
+      ++failureCount;
+      const uint32_t delay_ms = GetDelayBetweenRetry_ms(failureCount);
+      nextWifiConnectionAttemptAt = make_timeout_time_ms(delay_ms);
+      DEBUG_PRINTF("Earliest next Wifi Conntection Attempt is in %dms\n",delay_ms);
+      break;
+    case EVENT_SSID_FOUND:
+      if (time_reached(nextWifiConnectionAttemptAt)) WIFI_Connect_Async();
+      break;
+    case EVENT_WIFISETTING_CHANGED:
+      //Disconnect from current SSID
+      //Reconnect to WIFI with the new setting
+      WIFI_Disconnect();
+      failureCount = 0;
+      nextWifiConnectionAttemptAt = 0;
+      if (IsSSIDConfigured()) WIFI_Connect_Async();
+      break;
   }
-  
-  //Time to check WIFI connection?
-  if (!time_reached(nextRunAt)) {
-    return;
-  }
-  
-  //We can do nothing if SSID is not configured.
-  if (!IsSSIDConfigured()) {
-    return;
-  }
-  
-  //Check WIFI connection
-  if (IsWifiConnected()) {
-    retryCount = 0; //make sure retryCount is reset to 0.
-  } else {
-    //WIFI Disconnected. Try to reconnect to WIFI
-    DEBUG_PRINTF("WifiConnectionPoll_Blocking() Disconnected. Try to reconnect retryCount=%d\n",retryCount);
-    enum WifiConnectionError result = WIFI_Connect_Blocking();
-    
-    if (result != WIFI_ERR_NONE) {
-      ++retryCount;
-    }    
-  }
-  
-  ScheduleNextRun();
 }
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-
-
-
-
-
 
