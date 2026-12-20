@@ -420,13 +420,27 @@ displaytime:
                 jsr execute
          
                 ;Copy the result to screen memory
+                ldx #32
+                jsr showstatusstr
+                
+                lda #CMD_GETWIFISTATUS
+                jsr execute
+                bvs rts0        ;CMD_GETWIFISTATUS not supported before Pico V1.3. Don't show the string if error
                 ldx #0
-:               lda paramreg
-                sta LINE24+32,x   ;x=32, y=23
+                ;fall-through to showstatusstr
+                
+;--------------------------------------------------------------------
+; Show a pre-formatted string from parameter buffer to status
+; then display on screen by copying to screen memory
+; x = screen horizontal offset
+;                    
+showstatusstr:
+@loop:          lda paramreg
+                beq @end
+                sta LINE24,x   
                 inx
-                cpx #8
-                bne :-
-                rts
+                bra @loop
+@end:           rts
 
 
                 .assert (*-BMRUN) <=512, error, "Boot Menu >512 bytes"
