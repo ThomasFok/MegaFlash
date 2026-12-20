@@ -147,8 +147,7 @@ bmloc:                                  ;Physical Address of boot menu in ROM
                 
                 .org BMRUN              ;Switch to absolute code
 tmpptr          := $02                  ;$02-$03 as temporary pointer
-counter         := $04                  ;Use $04-05 as counter
-mfexist         := $06                  ;=0 if megaflash exist
+mfexist         := $04                  ;=0 if megaflash exist
 
 
 bmstart:        
@@ -345,13 +344,20 @@ NFMSGLEN        = (*-notfoundmsg)
 ;getkey
 ;A small routine to get keyboard input
 ;It also displays time and WIFI status regularly.
+;
+;Use x and y registers as a 16-bit delay counter.
+;The initial values of x and y do not matter since
+;They affect the delay time of first iteration only
+;
+;Output: A=pressed key code
+;
 getkeyloop:         
                 lda acia1cmd    ;Touch slot 1 ($C09A) to slow down on IIC+ and IIC with ZIP CHIP
 
-                ;display time if counter = 0
-                inc counter
+                ;display time if x:y=0
+                inx             ;Low Byte
                 bne :+
-                inc counter+1
+                iny             ;High Byte
                 bne :+
 getkey:         jsr displaystatus
 :        
