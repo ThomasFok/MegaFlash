@@ -239,7 +239,7 @@ static void DoGetInfoString(){
 }
 
 /////////////////////////////////////////////////////////////
-// Return WIFI Stauts
+// Return WIFI Status Code and String
 //
 // Data Output:
 //   WIFI Status Byte
@@ -250,6 +250,17 @@ static void DoGetInfoString(){
 // Parameter Output:
 //   WIFI Status String with high bit set
 //
+// The string is preformatted for Apple with High bit set except
+// MouseText characters. Apple Program code just needs to copy 
+// the string to screen memory directly.
+//
+// The string is 6 characters long in the format of WIFI:?
+// The last character shows the status as below.
+//
+//       Tick = Connected
+//  Hourglass = Connecting
+//      Cross = Disconnected
+//
 static void DoGetWifiStatus(){
   const uint32_t wifiStatus = WIFI_GetStatus();
   uint8_t resultCode=0;
@@ -257,11 +268,11 @@ static void DoGetWifiStatus(){
   
   if (wifiStatus == WIFI_CONNECTED){
     resultCode = 0x80;
-    resultChar = 68;   //MouseText Tick character (high bit clear)
+    resultChar = 0x44;   //MouseText Tick character (high bit clear)
   }
   else if (wifiStatus == WIFI_CONNECTING) {
     resultCode = 0x40;
-    resultChar = 67;   //MouseText hourglass character (high bit clear)
+    resultChar = 0x43;   //MouseText Hourglass character (high bit clear)
   }
   else {
     resultCode = 0;
@@ -274,8 +285,7 @@ static void DoGetWifiStatus(){
   //set high bit of the string
   char* p = parameterBuffer;
   while (*p!='\0') {
-    *p |= 0x80;
-    ++p;
+    *p++ |= 0x80;
   }
   
   //Replace '?' with tick, hourglass or X
