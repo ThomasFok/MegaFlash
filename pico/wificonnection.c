@@ -26,7 +26,7 @@
 #define STATUS_MONITOR_INTERVAL_MS 503    //503 is a prime number
 
 //Interval of checking if a WIFI connection is dropped.
-#define LINK_CHECK_INTERVAL_MS 3001   //3001 is a prime number
+#define LINK_CHECK_INTERVAL_MS 2000  
 
 //WIFI Connection Timeout
 #define CONNECTION_TIMEOUT_MS   15000
