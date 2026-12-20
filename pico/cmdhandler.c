@@ -257,20 +257,19 @@ static void DoGetWifiStatus(){
   
   if (wifiStatus == WIFI_CONNECTED){
     resultCode = 0x80;
-    resultChar = 196;   //MouseText Tick character
+    resultChar = 68;   //MouseText Tick character (high bit clear)
   }
   else if (wifiStatus == WIFI_CONNECTING) {
     resultCode = 0x40;
-    resultChar = 195;   //MouseText hourglass character 
+    resultChar = 67;   //MouseText hourglass character (high bit clear)
   }
   else {
     resultCode = 0;
-    resultChar = 'X';
+    resultChar = 'X'|0x80;
   }
   
   dataBuffer[0] = resultCode;
   strcpy(parameterBuffer, "WIFI:?");
-  parameterBuffer[5]= resultChar;
   
   //set high bit of the string
   char* p = parameterBuffer;
@@ -278,6 +277,9 @@ static void DoGetWifiStatus(){
     *p |= 0x80;
     ++p;
   }
+  
+  //Replace '?' with tick, hourglass or X
+  parameterBuffer[5]= resultChar;
   
   dataBufferTransferMode = MODE_LINEAR; 
   ResetDataPointer();
