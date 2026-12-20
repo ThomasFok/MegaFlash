@@ -354,12 +354,16 @@ NFMSGLEN        = (*-notfoundmsg)
 getkeyloop:         
                 lda acia1cmd    ;Touch slot 1 ($C09A) to slow down on IIC+ and IIC with ZIP CHIP
 
-                ;display time if x:y=0
+                ;display time and WIFI status if x:y=0
                 inx             ;Low Byte
                 bne :+
                 iny             ;High Byte
                 bne :+
 getkey:         jsr displaystatus
+                ;y-register may be changed by displaystatus
+                ;Reset it. This value also controls the delay time.
+                ;Higher this value, shorter the update interval.
+                ldy #150
 :        
                 lda kbd
                 bpl getkeyloop  ;Wait Until kbd strobe bit is set
