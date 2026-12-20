@@ -105,7 +105,8 @@ static void StartWifiScanIn_ms(const uint32_t delay_ms) {
  *  via callback. It starts scan_monitor_worker. The worker check regularly if the scan
  *  has completed.
  *  
- *  Do not start WIFI scan if WIFI scan is running or WIFI is already connected.
+ *  Do not start WIFI scan if WIFI scan is running or WIFI is already connected or SSID is
+ *  not configured.
  *  
  */
 static void start_scan_worker_fn(__unused async_context_t *context, async_at_time_worker_t *worker){
@@ -116,6 +117,11 @@ static void start_scan_worker_fn(__unused async_context_t *context, async_at_tim
   
   if (IsWifiConnected()) {
     INFO_PRINTF("WIFI is connected. Don't start wifi scan.\n");
+    return;
+  }
+  
+  if (!IsSSIDConfigured()) {
+    TRACE_PRINTF("SSID not configured. Don't start wifi scan.\n");
     return;
   }
   
@@ -130,7 +136,7 @@ static void start_scan_worker_fn(__unused async_context_t *context, async_at_tim
     scanning = true;
   }
    
-  //schedule scan_monitor_worker to check when the scan completes. 
+  //schedule scan_monitor_worker to check if the scan has completed. 
   scan_monitor_worker.do_work = scan_monitor_worker_fn;
   scan_monitor_worker.user_data = 0;
   async_context_add_at_time_worker_in_ms(cyw43_arch_async_context(), &scan_monitor_worker, SCAN_MONITOR_INTERVAL_MS);
