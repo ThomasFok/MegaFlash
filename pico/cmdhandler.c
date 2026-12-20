@@ -257,15 +257,15 @@ static void DoGetWifiStatus(){
   
   if (wifiStatus == WIFI_CONNECTED){
     resultCode = 0x80;
-    resultChar = 'Y';
+    resultChar = 196;   //MouseText Tick character
   }
   else if (wifiStatus == WIFI_CONNECTING) {
     resultCode = 0x40;
-    resultChar = '?';
+    resultChar = 195;   //MouseText hourglass character 
   }
   else {
     resultCode = 0;
-    resultChar = 'N';
+    resultChar = 'X';
   }
   
   dataBuffer[0] = resultCode;
