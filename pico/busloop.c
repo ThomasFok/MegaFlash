@@ -4,8 +4,8 @@
 #include "busloop.h"
 #include "cmdhandler.h"
 #include "hardware/pio.h"
-#include "uthernet2.h"
-#include "u2_busaudit.h"
+#include "u2/uthernet2.h"
+#include "u2/u2_busaudit.h"
 
 //--------------------------------------------------------------------
 //Accessing buffers from Apple IIc

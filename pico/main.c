@@ -21,8 +21,8 @@
 #include "slinky.h"
 #include "network.h"
 #include "tftpstate.h"
-#include "uthernet2.h"
-#include "uthernet2_net.h"
+#include "u2/uthernet2.h"
+#include "u2/uthernet2_net.h"
 
 
 static inline void InitActLed() {

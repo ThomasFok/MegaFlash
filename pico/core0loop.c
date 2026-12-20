@@ -11,10 +11,10 @@
 #include "rtc.h"
 #include "ntpservice.h"
 #include "userconfig.h"
-#include "uthernet2.h"
-#include "uthernet2_net.h"
-#include "u2_monitor.h"
-#include "u2_busaudit.h"
+#include "u2/uthernet2.h"
+#include "u2/uthernet2_net.h"
+#include "u2/u2_monitor.h"
+#include "u2/u2_busaudit.h"
 
 
 /////////////////////////////////////////////////////////////////////

@@ -8,7 +8,7 @@
 #include "misc.h"
 #include "debug.h"
 #include "eventqueue.h"
-#include "uthernet2_net.h"
+#include "u2/uthernet2_net.h"
 
 /////////////////////////////////////////////////////////////////////
 //

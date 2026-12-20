@@ -5,7 +5,7 @@
 #include "udptask.h"
 #include "debug.h"
 #include "misc.h"
-#include "uthernet2_net.h"
+#include "u2/uthernet2_net.h"
 #include "wificonnection.h"
 
 //Function Prototype

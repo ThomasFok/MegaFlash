@@ -55,10 +55,10 @@ add_executable(${CMAKE_PROJECT_NAME}
     tftptxtask.cpp
     tftpstate.c
     imagewriter.cpp
-    uthernet2.c
-    uthernet2_net.cpp
-    u2_monitor.c
-    u2_busaudit.c
+    u2/uthernet2.c
+    u2/uthernet2_net.cpp
+    u2/u2_monitor.c
+    u2/u2_busaudit.c
 )
 
 #Use romdisk_debug.po as ROM Disk for Debug build
