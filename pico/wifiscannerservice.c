@@ -27,7 +27,7 @@
 //It takes 500-1000ms to complete a WIFI scan. Check if scan is completed every 61ms (prime nubmer)
 #define SCAN_MONITOR_INTERVAL_MS  (61)
 #define INTERVAL_BETWEEN_SCANS_MS (20*1000) //wait 20 seconds between two scans
-#define DELAY_AFTER_DISCONNECTED  (15*1000) //wait 15 seconds after WIFI is disconnected 
+#define DELAY_AFTER_DISCONNECTED  (15*1000) //wait 15 seconds after WIFI is just disconnected 
 
 ///////////////////////////////////////////////////////////
 //
@@ -56,8 +56,9 @@ static void StartWifiScanIn_ms(const uint32_t delay_ms);
  *  \param [in] event_data Associated data for the event
  *  
  *  \details Should be called in event is popped from event queue.
- *  In case of EVENT_JUST_DISCONNECTED or EVENT_CONNECTION_FAILED event, it start WIFI Scan service.
+ *  In case of EVENT_JUST_DISCONNECTED or EVENT_CONNECTION_FAILED event, it starts WIFI Scan service.
  *  In case of EVENT_JUST_CONNECTED, it stops pending WIFI Scan.
+ *  No need to handle EVENT_WIFISETTING_CHANGED since the event will trigger a WIFI connection attempt.
  */
 void WifiScanServiceEventHandler(const uint32_t event_type, const uint32_t event_data) {
   switch(event_type) {
