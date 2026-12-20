@@ -472,7 +472,7 @@ exit:
 /**
  *  \brief Disconnect from WIFI network
  *  
- *  \details Disconnect from WIFI immediately.
+ *  \details Disconnect from WIFI and reinitialize CYW43
  */
 void WIFI_Disconnect() {
   INFO_PRINTF("Disconnecting from WIFI.\n");
@@ -515,11 +515,11 @@ static void StatusMonitorFn(async_context_t *context, async_at_time_worker_t *wo
       break;
     case WIFI_CONNECTED:
       TurnWifiLedOn();
-      static absolute_time_t nextCheck = 0;
+      static absolute_time_t nextCheckAt = 0;
       
       //Check if the WIFI connection is still up every LINK_CHECK_INTERVAL_MS
-      if (time_reached(nextCheck)) {
-        nextCheck = make_timeout_time_ms(LINK_CHECK_INTERVAL_MS);
+      if (time_reached(nextCheckAt)) {
+        nextCheckAt = make_timeout_time_ms(LINK_CHECK_INTERVAL_MS);
         if (!IsWifiConnected()) {
           INFO_PRINTF("WIFI Connection dropped\n");
           ReinitCyw43();  //Re-init CYW43 for next connection
@@ -560,8 +560,6 @@ static void AddStatusMonitorWorker(async_context_t *context) {
 }
 
 
-
-
 /////////////////////////////////////////////////////////////////////
 //
 // WIFI Reconnect Service
@@ -582,25 +580,29 @@ static absolute_time_t nextWifiConnectionAttemptAt = 0;
  *  won't start an WIFI connection until EVENT_SSID_FOUND is received.
  */
 static uint32_t GetDelayBetweenRetry_ms(const uint32_t failureCount) {
-    if      (failureCount<=2) return  15*1000; //delay after 1st and 2nd retry
-    else if (failureCount<=4) return  30*1000; //delay after 3rd and 4th retry
-    else if (failureCount<=6) return  60*1000; //delay after 5th and 6th retry
-    else if (failureCount<=8) return 180*1000; //delay after 7th and 8th retry
-    else                      return 600*1000; //delay thereafter
+  if      (failureCount<=2) return  15*1000; //delay after 1st and 2nd retry
+  else if (failureCount<=4) return  30*1000; //delay after 3rd and 4th retry
+  else if (failureCount<=6) return  60*1000; //delay after 5th and 6th retry
+  else if (failureCount<=8) return 180*1000; //delay after 7th and 8th retry
+  else                      return 600*1000; //delay thereafter
+  
+  /* unreachable */
+  assert(0);
 }
 
 /**
- *  \brief Brief description
+ *  \brief Background Service to reconnect to WIFI network
  *  
  *  \param [in] event_type Event Type
  *  \param [in] event_data Event Data (not used)
  *  
- *  \details More details
+ *  \details This service listens to various events and try to reconnect to WIFI network.
  */
 void WifiReconnectServiceEventHandler(const uint32_t event_type, const uint32_t event_data) {
   switch(event_type) {
     case EVENT_JUST_CONNECTED:
       failureCount = 0;
+      nextWifiConnectionAttemptAt = 0;
       break;
     case EVENT_CONNECTION_FAILED:
       ++failureCount;

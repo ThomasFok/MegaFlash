@@ -65,7 +65,7 @@ void ReconnectWifiViaEventBlocking(const uint32_t event_data) {
   atomic_bool* completed = (atomic_bool*)(event_data);
   
   ReconnectWifiBlocking();
- if (completed) *completed = true;
+  if (completed!=NULL) *completed = true;
 }
 
 

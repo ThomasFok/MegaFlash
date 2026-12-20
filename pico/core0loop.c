@@ -78,15 +78,11 @@ static void Core0LoopPicoW() {
   //Initialize NTP Service
   InitNtpService(GetNTPClientEnabled());
   
-  
   //Run a tight loop to do all kinds of tasks/works.
   while(true) {
     //Uthernet II
     U2_Net_Poll();
     U2_MonPollFlush();  //For debug. No-op in release build
-    
-    //WIFI Connection
-    //WifiConnectionPoll_Blocking();
     
     //Event Queue
     struct event_t event;
@@ -105,7 +101,6 @@ static void Core0LoopPicoW() {
  *  \param [in] event Pointer to event_t
  *  
  *  \details Handle the event. Don't return until the handlers finish.
- *  
  */
 static void DispatchEvent(const struct event_t* event) {
   //These events are related to one single handler
@@ -123,7 +118,7 @@ static void DispatchEvent(const struct event_t* event) {
       break;
   }
 
-  //These Handlers responses to multiple events.
+  //These Handlers response to multiple events.
   //Pass all unhandled events to these handler.
   WifiScanServiceEventHandler(event->type, event->data);
   WifiReconnectServiceEventHandler(event->type, event->data);
