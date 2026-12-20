@@ -7,6 +7,8 @@
 
 //************** MegaFlash ********************/
 //MegaFlash Commands
+
+/* MegaFlash System Commands */
 #define CMD_RESETBOTHPTRS       0x00
 #define CMD_RESETDATAPTR        0x01
 #define CMD_RESETPARAMPTR       0x02
@@ -18,7 +20,9 @@
 #define CMD_LOAD_CPANEL         0x08
 #define CMD_TESTWIFI            0x09
 #define CMD_GETINFOSTR          0x0a
+#define CMD_GETWIFISTATUS       0x0b
 
+/* ProDOS or Smartport */
 #define CMD_GETDEVINFO          0x10
 #define CMD_GETDEVSTATUS        0x11
 #define CMD_GETUNITSTATUS       0x12
@@ -35,6 +39,7 @@
 #define CMD_FORMATDISK          0x1d
 #define CMD_ERASEDISK           0x1e
 
+/* User Settings */
 #define CMD_SAVEUSERSETTINGS    0x20
 #define CMD_GETUSERSETTINGS     0x21
 #define CMD_SAVEWIFISETTINGS    0x22
@@ -45,6 +50,7 @@
 #define CMD_ERASEALLSETTINGS    0x27
 #define CMD_DRIVEMAPPING        0x28
 
+/* FPU */
 #define CMD_FADD                0x30
 #define CMD_FMUL                0x31
 #define CMD_FDIV                0x32
@@ -58,6 +64,7 @@
 #define CMD_FOUT                0x3a
 #define CMD_FSUB                0x3b
 
+/* Stopwatch Timer */
 #define CMD_RESETSTOPWATCH_US   0x40
 #define CMD_GETSTOPWATCH_US     0x41
 #define CMD_RESETSTOPWATCH_MS   0x42
@@ -65,6 +72,7 @@
 #define CMD_RESETSTOPWATCH_S    0x44
 #define CMD_GETSTOPWATCH_S      0x45
 
+/* TFTP */
 #define CMD_TFTPRUN             0x50
 #define CMD_TFTPSTATUS          0x51
 #define CMD_TFTPGETLASTSERVER   0x52

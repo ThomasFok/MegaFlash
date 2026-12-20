@@ -19,6 +19,7 @@
 #include "eventqueue.h"
 #include "network.h"
 #include "tftpstate.h"
+#include "wificonnection.h"
 
 //--------------------------------------------------------------
 //The definitions below must be the same as the ones in busloop.c
@@ -217,7 +218,7 @@ static void DoGetDeviceInfo() {
 // Return Infomation Text String
 // Transfer mode is set to linear
 //
-// Parameter Input:
+// Parameter Output:
 //   Info String Type
 //
 static void DoGetInfoString(){
@@ -236,6 +237,54 @@ static void DoGetInfoString(){
   ResetDataPointer();
   ClearError();
 }
+
+/////////////////////////////////////////////////////////////
+// Return WIFI Stauts
+//
+// Parameter Output:
+//   WIFI Status Byte
+//     0x80 = Connected
+//     0x40 = Connecting
+//     0x00 = Disconnected
+//
+// Data Buffer
+//   WIFI Status String with high bit set
+//
+static void DoGetWifiStatus(){
+  const uint32_t wifiStatus = WIFI_GetStatus();
+  uint8_t resultCode=0;
+  char resultChar=0;
+  
+  if (wifiStatus == WIFI_CONNECTED){
+    resultCode = 0x80;
+    resultChar = 'Y';
+  }
+  else if (wifiStatus == WIFI_CONNECTING) {
+    resultCode = 0x40;
+    resultChar = '?';
+  }
+  else {
+    resultCode = 0;
+    resultChar = 'N';
+  }
+  
+  parameterBuffer[0] = resultCode;
+  strcpy(dataBuffer, "WIFI:?");
+  dataBuffer[5]= resultChar;
+  
+  //set high bit of the string
+  char* p = dataBuffer;
+  while (*p!='\0') {
+    *p |= 0x80;
+    ++p;
+  }
+  
+  dataBufferTransferMode = MODE_LINEAR; 
+  ResetDataPointer();
+  ResetParamPointer();
+  ClearError();
+}
+
 
 /////////////////////////////////////////////////////////////
 // Report Device Status
@@ -1541,6 +1590,9 @@ void __no_inline_not_in_flash_func(DoCommand)(const uint32_t command) {
       break;      
     case CMD_GETINFOSTR:
       DoGetInfoString();
+      break;
+    case CMD_GETWIFISTATUS:
+      DoGetWifiStatus();
       break;
     case CMD_GETDEVINFO:
       DoGetDeviceInfo();

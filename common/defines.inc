@@ -34,6 +34,7 @@ idreg           := $c100                ;ID Register
 ;
 ;MegaFlash Command/Constant
 ;
+; MegaFlash System Commands
 CMD_RESETBOTHPTRS       =       $00
 CMD_RESETDATAPTR        =       $01
 CMD_RESETPARAMPTR       =       $02
@@ -45,7 +46,9 @@ CMD_DISABLEROMDISK      =       $07
 CMD_LOAD_CPANEL         =       $08
 CMD_TESTWIFI            =       $09
 CMD_GETINFOSTR          =       $0A
+CMD_GETWIFISTATUS       =       $0B
 
+; ProDOS or SmartPort
 CMD_GETDEVINFO          =       $10
 CMD_GETDEVSTATUS        =       $11
 CMD_GETUNITSTATUS       =       $12
@@ -62,6 +65,7 @@ CMD_WRITEBLOCKSIZETOVDH =       $1C
 CMD_FORMATDISK          =       $1D
 CMD_ERASEDISK           =       $1E   
      
+; User Settings
 CMD_SAVEUSERSETTINGS    =       $20
 CMD_GETUSERSETTINGS     =       $21
 CMD_SAVEWIFISETTINGS    =       $22
@@ -72,6 +76,7 @@ CMD_ERASEADVSETTINGS    =       $26
 CMD_ERASEALLSETTINGS    =       $27  
 CMD_DRIVEMAPPING        =       $28
         
+; FPU
 CMD_FADD                =       $30 
 CMD_FMUL                =       $31
 CMD_FDIV                =       $32
@@ -85,6 +90,7 @@ CMD_FSQR                =       $39
 CMD_FOUT                =       $3A
 CMD_FSUB                =       $3B
 
+; Stopwatch Timer
 CMD_RESETSTOPWATCH_US   =       $40
 CMD_GETSTOPWATCH_US     =       $41
 CMD_RESETSTOPWATCH_MS   =       $42
@@ -92,6 +98,7 @@ CMD_GETSTOPWATCH_MS     =       $43
 CMD_RESETSTOPWATCH_S    =       $44
 CMD_GETSTOPWATCH_S      =       $45
 
+; TFTP
 CMD_TFTPRUN             =       $50
 CMD_TFTPSTATUS          =       $51
 CMD_TFTPGETLASTSERVER   =       $52
