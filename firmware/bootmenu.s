@@ -167,6 +167,7 @@ bmstart:
 ; menumsg, chkmegaflash and showcpuspeed are in aux ROM bank
 ;
 again:    
+                sta setaltchar          ;enable MouseText
                 sta rombank             ;switch to aux ROM bank
                 
                 jsr chkmegaflash        ;The routine is in aux bank         
@@ -202,6 +203,7 @@ nextmsg:        sta tmpptr+1    ;High Byte of addr
                 jsr appleii     ;Clear Screen and Show Apple II to
                                 ;give instant feedback to user
                 pla             ;Restore the keyboard input
+                sta clraltchar  ;Disable MouseText
                 
                 ;Esc key to reboot
                 cmp #27|$80
@@ -351,7 +353,7 @@ getkeyloop:
                 bne :+
                 inc counter+1
                 bne :+
-getkey:         jsr displaytime
+getkey:         jsr displaystatus
 :        
                 lda kbd
                 bpl getkeyloop  ;Wait Until kbd strobe bit is set
@@ -408,11 +410,11 @@ execute:        sta cmdreg
 rts0:           rts
 
 ;--------------------------------------------------------------------
-; Display Time
+; Display Time and WIFI Status
 ; Get a preformatted time string from MegaFlash
 ; then display on screen by copying to screen memory
 ;    
-displaytime:
+displaystatus:
                 lda mfexist
                 bne rts0
 
