@@ -241,13 +241,13 @@ static void DoGetInfoString(){
 /////////////////////////////////////////////////////////////
 // Return WIFI Stauts
 //
-// Parameter Output:
+// Data Output:
 //   WIFI Status Byte
 //     0x80 = Connected
 //     0x40 = Connecting
 //     0x00 = Disconnected
 //
-// Data Buffer
+// Parameter Output:
 //   WIFI Status String with high bit set
 //
 static void DoGetWifiStatus(){
@@ -268,12 +268,12 @@ static void DoGetWifiStatus(){
     resultChar = 'N';
   }
   
-  parameterBuffer[0] = resultCode;
-  strcpy(dataBuffer, "WIFI:?");
-  dataBuffer[5]= resultChar;
+  dataBuffer[0] = resultCode;
+  strcpy(parameterBuffer, "WIFI:?");
+  parameterBuffer[5]= resultChar;
   
   //set high bit of the string
-  char* p = dataBuffer;
+  char* p = parameterBuffer;
   while (*p!='\0') {
     *p |= 0x80;
     ++p;
