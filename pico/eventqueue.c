@@ -50,9 +50,13 @@ static void event_queue_push(const struct event_t* src) {
   assert(!event_queue_is_full());
   assert(src);
 
-	++count; //atomic
+  //Put new item to the queue
 	buffer[head] = *src;
 	head = (head + 1) % QUEUESIZE;
+
+  //Then, inform consumer there is new item
+  //if count previously equals zero.
+	++count; //atomic
 }
 
 static void ipc_queue_pop(struct event_t* dest) {

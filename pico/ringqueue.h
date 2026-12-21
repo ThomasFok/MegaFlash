@@ -32,7 +32,8 @@ the first packet. After processing the packet data, call pop() method to remove 
 the queue.
 
 The implementation uses a count_ variable to store number of items in the queue and
-determines the queue is full or empty. The count_ variable is atomic.
+determines the queue is full or empty. The count_ variable is atomic. It should be
+thread-safe for single-producer, single consumer usage.
 
 Reference:
 https://embeddedartistry.com/blog/2017/05/17/creating-a-circular-buffer-in-c-and-c/
@@ -56,9 +57,13 @@ public:
   void push(T&& newitem) {
     assert(!full());
     
-    ++count_;   //atomic
+    //Put new item to the queue first
     buf_[head_] = std::move(newitem);
     head_ = (head_ + 1) % QUEUESIZE;  //calculate newhead
+
+    //Then, inform consumer there is new item
+    //if count previously equals zero.
+    ++count_;   //atomic
   }
 
   //Returns a reference to the first element in the queue
