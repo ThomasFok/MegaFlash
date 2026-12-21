@@ -26,7 +26,10 @@ char cgetc_showclock() {
   static_local uint16_t count;  
   
   do {
-    if (count==0) DisplayStatus();    
+    if (count==0) {
+      DisplayStatus();
+      count = 0xa000;   //higher the value, shorter the update interval
+    }      
     ++count;
   }while(!kbhit());
 

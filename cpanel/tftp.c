@@ -332,7 +332,7 @@ static void TFTPStatusLoop() {
     //80=45Hz, 90=38Hz, 100=32Hz, 110=27Hz, 130=20Hz, 140=18Hz
     Delay(150); //Refresh Rate: 16Hz at 1MHz, 34Hz at 4MHz
 
-    //Update the status line every 16 iteration
+    //Update the status line every 16 iterations
     ++count;
     if ((count&0x0f)==0) DisplayStatus();
 
