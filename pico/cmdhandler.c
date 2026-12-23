@@ -246,6 +246,9 @@ static void DoGetInfoString(){
 //     0x80 = Connected
 //     0x40 = Connecting
 //     0x00 = Disconnected
+//   WIFI SSID Configured Byte
+//     0x80 = Configured
+//     0x00 = Not Configured
 //
 // Parameter Output:
 //   WIFI Status String with high bit set
@@ -280,6 +283,7 @@ static void DoGetWifiStatus(){
   }
   
   dataBuffer[0] = resultCode;
+  dataBuffer[1] = IsSSIDConfigured()?0x80:0x00;
   strcpy(parameterBuffer, "WIFI:?");
   
   //set high bit of the string
