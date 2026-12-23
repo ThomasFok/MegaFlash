@@ -115,8 +115,6 @@ void ExecuteTFTP(const uint32_t taskid) {
   // Start the task
   //
   tftp_error_t errorcode = TFTPERROR_NOERR;
-  const char* const ssid = GetSSID();   
-  const char* const wpakey = GetWPAKey(); 
 
   try {
     std::unique_ptr<CTFTPTask> task;
@@ -127,7 +125,7 @@ void ExecuteTFTP(const uint32_t taskid) {
       return;
     }  
       
-    task->Run(ssid,wpakey);
+    task->Run();
     
   } catch(int e) {
     ERROR_PRINTF("CUDPTask Execption caught:%d (%s)\n", e,CUDPTask::GetErrorCodeMessage(e));
@@ -165,7 +163,7 @@ NetworkError_t GetNetworkTime() {
   
   try {
     CNTPTask task;
-    task.Run(GetSSID(),GetWPAKey());
+    task.Run();
   
     if (task.GetCompleted()) {
       //Successful! Pass to RTC
@@ -194,7 +192,7 @@ void TestWifi(TestResult_t *testResultPtr) {
   DEBUG_PRINTF("TestWifi()\n");
   try {
     CTestWifiTask task(testResultPtr);
-    task.Run(GetSSID(),GetWPAKey());
+    task.Run();
     
     if (task.GetCompleted()) {
       testResultPtr->error = NETERR_NONE;

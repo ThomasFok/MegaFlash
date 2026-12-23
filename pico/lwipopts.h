@@ -27,7 +27,8 @@
 #define LWIP_ETHERNET               1
 #define LWIP_ICMP                   1
 #define LWIP_RAW                    1
-#define TCP_WND                     (8 * TCP_MSS)
+/* One W5100 socket is 8 KiB. 8*MSS let the peer send past that buffer. */
+#define TCP_WND                     8192
 #define TCP_MSS                     1460
 #define TCP_SND_BUF                 (8 * TCP_MSS)
 #define TCP_SND_QUEUELEN            ((4 * (TCP_SND_BUF) + (TCP_MSS - 1)) / (TCP_MSS))
@@ -47,15 +48,27 @@
 #define LWIP_UDP                    1
 #define LWIP_DNS                    1
 #define LWIP_TCP_KEEPALIVE          1
+/* tcp_bind honours SOF_REUSEADDR only when this is 1. W5100 sockets may share a local port. */
+#define SO_REUSE                    1
+#if defined(U2_BUS_AUDIT) && U2_BUS_AUDIT
+#ifdef __cplusplus
+extern "C" {
+#endif
+void u2_ba_lwip_assert(const char *msg, const char *file, int line) __attribute__((noreturn));
+#ifdef __cplusplus
+}
+#endif
+#define LWIP_PLATFORM_ASSERT(x) u2_ba_lwip_assert((x), __FILE__, __LINE__)
+#endif
 #define LWIP_NETIF_TX_SINGLE_PBUF   1
 #define DHCP_DOES_ARP_CHECK         0
 #define LWIP_DHCP_DOES_ACD_CHECK    0
 
-#ifndef NDEBUG
-#define LWIP_DEBUG                  1
-#define LWIP_STATS                  1
-#define LWIP_STATS_DISPLAY          1
-#endif
+/* Same lwIP options in Debug and Release. A different TCP window or debug
+ * pool in one build is what made TFTP fail only in Release. */
+#define LWIP_DEBUG                  0
+#define LWIP_STATS                  0
+#define LWIP_STATS_DISPLAY          0
 
 #define ETHARP_DEBUG                LWIP_DBG_OFF
 #define NETIF_DEBUG                 LWIP_DBG_OFF

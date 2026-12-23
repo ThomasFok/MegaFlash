@@ -11,7 +11,7 @@ public:
   virtual ~CTFTPTXTask();
   
   //Override Run()
-  virtual void Run(const char* ssid, const char* wpakey) override;
+  virtual void Run() override;
   
 protected:
   //Next Data Packet Buffer

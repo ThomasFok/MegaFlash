@@ -29,5 +29,9 @@ Before compiling the pico firmware, the control panel must be built first. Pleas
 
 To build the pico firmware, go to one of the build directory e.g. `pico2_release`. Then, execute `make`. The output file is `megaflash.uf2`.
 
+## Uthernet II
+
+`$C0C4`–`$C0C7` emulate a W5100 (Uthernet II) on the Pico 2 W WiFi station. `$C0C0`–`$C0C3` are unchanged. The RAM disk is 256 KiB so the W5100 image fits. See `docs/Uthernet-II.md`.
+
 
 

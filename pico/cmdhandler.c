@@ -16,9 +16,10 @@
 #include "misc.h"
 #include "formatter.h"
 #include "fpu.h"
-#include "ipc.h"
+#include "eventqueue.h"
 #include "network.h"
 #include "tftpstate.h"
+#include "wificonnection.h"
 
 //--------------------------------------------------------------
 //The definitions below must be the same as the ones in busloop.c
@@ -34,10 +35,6 @@ extern uint dataBufferIndex;
 extern transfermode_t dataBufferTransferMode;
 //--------------------------------------------------------------
 
-
-//Set to true to activate NTP Client now
-//defined in main.c
-extern volatile bool updateNTPNow;
 
 
 //////////////////////////////////////////////////////
@@ -137,9 +134,26 @@ static void Reconfig() {
   
   //Timezone
   SetNewTimezoneOffset(GetTimezoneOffset());
-  
-  //NTP Client may be enabled.
-  if (GetNTPClientEnabled() && !IsRTCRunning()) updateNTPNow = true;
+}
+
+
+/////////////////////////////////////////////////////////////////
+// Inform another core NTPClientEnabled flag may be changed.
+//
+static void InformCore0NtpClientEnabledChanged() {
+  struct event_t event;
+  event.type = EVENT_NTPENABLED_CHANGED;
+  event.data = (uint32_t)GetNTPClientEnabled();   //!=0 Enabled, =0 Disabled
+
+  event_queue_push_timeout_us(&event, 10);
+}
+
+/////////////////////////////////////////////////////////////////
+// Inform another core WIFI Setting may be changed.
+//
+static void InformCore0WifiSettingChanged() {
+  struct event_t event={.type=EVENT_WIFISETTING_CHANGED, .data=0};
+  event_queue_push_timeout_us(&event, 10);
 }
 
 
@@ -204,7 +218,7 @@ static void DoGetDeviceInfo() {
 // Return Infomation Text String
 // Transfer mode is set to linear
 //
-// Parameter Input:
+// Parameter Output:
 //   Info String Type
 //
 static void DoGetInfoString(){
@@ -223,6 +237,70 @@ static void DoGetInfoString(){
   ResetDataPointer();
   ClearError();
 }
+
+/////////////////////////////////////////////////////////////
+// Return WIFI Status Code and String
+//
+// Data Output:
+//   WIFI Status Byte
+//     0x80 = Connected
+//     0x40 = Connecting
+//     0x00 = Disconnected
+//   WIFI SSID Configured Byte
+//     0x80 = Configured
+//     0x00 = Not Configured
+//
+// Parameter Output:
+//   WIFI Status String with high bit set
+//
+// The string is preformatted for Apple with High bit set except
+// MouseText characters. Apple Program code just needs to copy 
+// the string to screen memory directly.
+//
+// The string is 6 characters long in the format of WIFI:?
+// The last character shows the status as below.
+//
+//       Tick = Connected
+//  Hourglass = Connecting
+//      Cross = Disconnected
+//
+static void DoGetWifiStatus(){
+  const uint32_t wifiStatus = WIFI_GetStatus();
+  uint8_t resultCode=0;
+  char resultChar=0;
+  
+  if (wifiStatus == WIFI_CONNECTED){
+    resultCode = 0x80;
+    resultChar = 0x44;   //MouseText Tick character (high bit clear)
+  }
+  else if (wifiStatus == WIFI_CONNECTING) {
+    resultCode = 0x40;
+    resultChar = 0x43;   //MouseText Hourglass character (high bit clear)
+  }
+  else {
+    resultCode = 0;
+    resultChar = 'X'|0x80;
+  }
+  
+  dataBuffer[0] = resultCode;
+  dataBuffer[1] = IsSSIDConfigured()?0x80:0x00;
+  strcpy(parameterBuffer, "WIFI:?");
+  
+  //set high bit of the string
+  char* p = parameterBuffer;
+  while (*p!='\0') {
+    *p++ |= 0x80;
+  }
+  
+  //Replace '?' with tick, hourglass or X
+  parameterBuffer[5]= resultChar;
+  
+  dataBufferTransferMode = MODE_LINEAR; 
+  ResetDataPointer();
+  ResetParamPointer();
+  ClearError();
+}
+
 
 /////////////////////////////////////////////////////////////
 // Report Device Status
@@ -669,6 +747,7 @@ static void DoSaveWifiSettings() {
   bool success = SaveWifiSettings(dataBuffer);
   if (success) {
     Reconfig();  //User Config changed.
+    InformCore0WifiSettingChanged();
   } else {
     SetError(MFERR_USERCONFIG);
   }
@@ -700,6 +779,7 @@ static void DoSaveUserSettings() {
   bool success = SaveUserSettings(dataBuffer);
   if (success) {
     Reconfig();  //User Config changed.
+    InformCore0NtpClientEnabledChanged();
   } else {
     SetError(MFERR_USERCONFIG);
   }
@@ -751,6 +831,7 @@ static void DoEraseUserSettings() {
   
   EraseUserSettingsFromFlash();
   Reconfig();  //User Config changed.
+  InformCore0NtpClientEnabledChanged();
   
   ClearError();
 }
@@ -770,6 +851,7 @@ static void DoEraseWifiSettings() {
   
   EraseWifiSettingsFromFlash();
   Reconfig();  //User Config changed.  
+  InformCore0WifiSettingChanged();
   
   ClearError();
 }
@@ -808,6 +890,8 @@ static void DoEraseAllSettings() {
   
   EraseAllSettingsFromFlash();
   Reconfig();  //User Config changed.
+  InformCore0WifiSettingChanged();
+  InformCore0NtpClientEnabledChanged();
   
   ClearError();
 }
@@ -942,23 +1026,21 @@ static void DoTestWifi() {
     goto exit;
   }
   
-  //testResult and msg need to be static because
-  //their addresses are passed to another core.
-  //They need to be always present in memory. If they are
-  //stack variables, the other core may corrupt the stack 
+  //testResult need to be static because
+  //its address passed to another core.
+  //It needs to be always present in memory. If it is
+  //stack variable, the other core may corrupt the stack 
   //when this function timeouts and returns but another core
   //is still processing.
   static TestResult_t testResult;
   memset(&testResult, 0 ,sizeof(TestResult_t));
   testResult.testCompleted = false;
   
-  static struct IpcMsg msg;
-  msg.command = IPCCMD_WIFITEST;
-  msg.data = (uint32_t)&testResult;
+  struct event_t event ={.type=EVENT_RUN_WIFITEST, .data=(uint32_t)&testResult};
   
   //Ask another core to do the test
   UDPTask_RequestAbortIfRunning();      //Abort if another network is running
-  multicore_fifo_push_timeout_us((uint32_t)&msg,10);
+  event_queue_push_timeout_us(&event, 10);
 
   //wait until test completed or timeout
   absolute_time_t until = make_timeout_time_ms(TIMEOUT_MS);
@@ -1316,12 +1398,10 @@ static void DoTFTPRun() {
   DEBUG_PRINTF("Hostname = %s\n",hostname);
   DEBUG_PRINTF("filename = %s\n",filename);
   
-  //Step 5: Send IPC command to another core
+  //Step 5: Send event to another core
   ++tftpCurrentTaskID;    //Get a new Task ID
-  static struct IpcMsg msg; //must be static since &msg is passed to another core
-  msg.command = IPCCMD_TFTP;
-  msg.data = tftpCurrentTaskID;
-  multicore_fifo_push_timeout_us((uint32_t)&msg,10);
+  struct event_t event = {.type=EVENT_RUN_TFTP,.data=tftpCurrentTaskID};
+  event_queue_push_timeout_us(&event,10);
   
   //Step 6: Wait until TFTP Task is running
   absolute_time_t until = make_timeout_time_ms(TIMEOUT_MS);
@@ -1391,7 +1471,7 @@ static void DoTFTPStatus() {
 
   uint32_t pbMaxValue = parameterBuffer[2];
   
-  //Clear DataBuffer in background
+  //Clear DataBuffer
   //DONT use DMA. It causes conflict with flash.c
   memset(dataBuffer,0,DATABUFFERSIZE);
   
@@ -1526,6 +1606,9 @@ void __no_inline_not_in_flash_func(DoCommand)(const uint32_t command) {
       break;      
     case CMD_GETINFOSTR:
       DoGetInfoString();
+      break;
+    case CMD_GETWIFISTATUS:
+      DoGetWifiStatus();
       break;
     case CMD_GETDEVINFO:
       DoGetDeviceInfo();

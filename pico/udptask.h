@@ -5,6 +5,7 @@
 #include "pico/cyw43_arch.h"
 #include "debug.h"
 #include "ringqueue.h"
+#include "wificonnection.h"
 #include <memory>
 
 static constexpr uint32_t DEFAULT_DNSTIMEOUT = 5000;    //DNS timeout in msec
@@ -12,6 +13,11 @@ static constexpr uint32_t UDP_BUFFERSIZE = 1500;        //UDP Packet Buffer Size
 static constexpr uint32_t HEARTBEAT_PERIOD = 50;        //Execute event loop every HEARTBEAT_PERIOD in msec
 static constexpr uint32_t WATCHDOG_TIMEOUT = (10*1000); //Watchdog Timer timeout in msec
 static constexpr size_t   PACKETQUEUE_SIZE = 8;         //Rx Packet Queue Capacity
+
+//How often U2_Net_Poll() is called. Currently, when a UDP task is running, Control Panel is running on Apple.
+//There should be no Uthernet II access at the same time. But we still service U2 regularly (but less frequently) to 
+//avoid potential problem.
+static constexpr uint32_t U2_SERVICE_INTERVAL_MS = 1009;  //prime number
 
 #define TIMEOUT_NEVER at_the_end_of_time
 enum {
@@ -88,7 +94,7 @@ public:
   CUDPTask& operator=(const CUDPTask& ) = delete;
 
   //Public Methods
-  virtual void Run(const char* ssid, const char* wpakey);
+  virtual void Run();
 
   //Getter methods
   bool GetWifiConnected() const {return this->wifiConnected;}
@@ -102,12 +108,11 @@ public:
   
 protected:
   void InitCyw43();
-  bool hasInitedCyw43;
   
   //
   // Wifi Connection
   //
-  void ConnectWifi(const char* ssid, const char* wpakey);
+  void ConnectWifi();
   bool wifiConnected;     //To indicate WIFI is connected
 
   //
@@ -174,13 +179,25 @@ public:
   static CUDPTask* GetRunningObject() {return runningObject;}
   static bool IsRunning() {return CUDPTask::isRunning;}     //Is a CUDPTask running?
   static bool IsAbortRequested() {return CUDPTask::abortRequested;}
+  static void RequestAbort() {
+    INFO_PRINTF("CUDPTask Abort Requested\n");
+    CUDPTask::abortRequested = true;
+    RequestAbortOngoingWifiConnection(); //See note below
+  }
   static void RequestAbortIfRunning() {
     if (!IsRunning()) return;
-    else {
-      INFO_PRINTF("Abort Requested\n");
-      abortRequested = true;
-    }
+    else CUDPTask::RequestAbort();
   }
+    
+  //////////////////////////////////////////////////////////////////////
+  //WIFI_Connect_Blocking() originally is a member function of CUDPTask. 
+  //So,setting CUDPTask::abortRequested will abort the member function.
+  //But the function has become an individual function. A separate
+  //aborteRequested flag is needed to abort the function. The
+  //RequestAbortOngoingWifiConnection() function set this flag. Then,
+  //WIFI_Connect_Blocking() function aborts and return ERR_ABORTED to
+  //ConnectWifi() member function. Then, it calls CUDPTask::Abort()
+  //to stop the task.
     
     
   //////////////////////////////////////////////////////////////////////
@@ -194,10 +211,9 @@ public:
   //If timeout, return false.
   static bool AbortTimeout_ms(const uint32_t timeout_ms) {
     if (!IsRunning()) return true;
-    else {
-      INFO_PRINTF("Abort Requested\n");
-      abortRequested = true;
-    }      
+    else CUDPTask::RequestAbort();
+    
+    //Wait until the task is aborted (not running) or timeout
     absolute_time_t until = make_timeout_time_ms(timeout_ms);
     do {
       if (!IsRunning()) return true;

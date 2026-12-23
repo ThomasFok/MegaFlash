@@ -2,13 +2,24 @@
 #include "ntptask.h"
 #include "userconfig.h"
 
+//////////////////////////////////////////////////////////////////////////////////
+//
+// This task is no longer used to synchronize RTC clock. Another implementation
+// based on async context work is used. But this task is the base class of CTestWifi
+// So, this class cannot be removed
+//
+// Dec-2026
+///////////////////////////////////////////////////////////////////////////////////
+
+
+
 #define NTP_MSG_LEN 48
 #define NTP_PORT 123
 #define NTP_DELTA 2208988800ull // seconds between 1 Jan 1900 and 1 Jan 1970
 #define NTP_MAX_RETRY 5         // retry up to 5 times
-#define NTP_TIMEOUT 5000
+#define NTP_TIMEOUT_MS 8000
 
-//If the timestamp from NTP is smaller than this value, assume it has rolled-over. (will happen in 2036)
+//If the timestamp from NTP is smaller than this value, assume it has rolled-over. (will happen on Feb 7, 2036)
 #define ROLLOVER_LIMIT 3955046400    //1st May,2025 12:00am, 3955046400 = 2208988800 + 1746057600(unix epoch of 1,May,2025)
 
 CNTPTask::CNTPTask():CUDPTask() {
@@ -113,6 +124,13 @@ void CNTPTask::EvtTimeout(uint32_t arg){
 // 2.pool.ntp.org
 // 3.pool.ntp.org
 //
+#if 1 //Used the implementation in ntpservice.c to ensure both NTPService and CNTPTask have the same behaviour
+#include "ntpservice.h"  
+const char* CNTPTask::GetNTPServerHostname(){
+  return ::GetNTPServerHostname();  //Don't forget '::'. Otherwise, this function is calling itself and cause a dead loop.
+}
+#else 
+//This is the original implementation before NTP Service is implemented
 const char* CNTPTask::GetNTPServerHostname() {
   const char* serverOverride = GetNTPServerOverride();
   if (serverOverride[0]!='\0') return serverOverride;
@@ -125,6 +143,7 @@ const char* CNTPTask::GetNTPServerHostname() {
   
   return static_cast<const char*>(hostname);
 }
+#endif
 
 
 void CNTPTask::LookupNTPServer() {
@@ -140,5 +159,5 @@ void CNTPTask::SendNTPRequest() {
   SendUDP(payload, NTP_MSG_LEN, NTP_PORT);   
   ++attempt;
   
-  SetTimer(NTP_TIMEOUT);
+  SetTimer(NTP_TIMEOUT_MS);
 }

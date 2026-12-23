@@ -8,6 +8,8 @@
 #include "debug.h"
 #include "a2bus.h"
 #include "busloop.h"
+#include "core0loop.h"
+#include "eventqueue.h"
 #include "flash.h"
 #include "flashunitmapper.h"
 #include "ramdisk.h"
@@ -17,9 +19,11 @@
 #include "cmdhandler.h"
 #include "terminal.h"
 #include "slinky.h"
-#include "ipc.h"
 #include "network.h"
 #include "tftpstate.h"
+#include "u2/uthernet2.h"
+#include "u2/uthernet2_net.h"
+
 
 static inline void InitActLed() {
   gpio_init(ACT_LED_PIN);
@@ -38,6 +42,12 @@ void gpio_intr_callback(uint gpio, uint32_t events){
       UDPTask_RequestAbortIfRunning(); 
     }
     
+    U2_Net_RequestReset();
+    //A reset of the Apple closes every Uthernet II socket (see
+    //U2_Net_ServicePoll). U2_Net_RequestReset alone keeps ip65's raw socket.
+    U2_Net_RequestAppleReset();
+    
+    
     //Abort Erase Flash Disk
     //Read the note at AbortEraseFlashDisk() for more info
     AbortEraseFlashDisk();
@@ -55,7 +65,7 @@ static void EnableAppleResetInterrupt() {
 //
 //Use Core 1 to run Bus Loop
 //
-void __no_inline_not_in_flash_func(core1Main)() {
+void __no_inline_not_in_flash_func(Core1Main)() {
   //No interrupt on this core
   //Bus Loop is time critical
   save_and_disable_interrupts();  
@@ -72,47 +82,8 @@ void __no_inline_not_in_flash_func(core1Main)() {
   BusLoop();
 }
 
-//cmdhandler.c can set updateNTPNow to true
-volatile bool updateNTPNow = false;
 
-//
-//Use Core 0 to run background task such as TFTP or NTP Time sync
-//
-void core0Loop() {
-  const uint32_t NEXTUPDATE_SUCCESS = (24*60*60*1000);  //If last NTP update is successful, re-sync in 24hr
-  const uint32_t NEXTUPDATE_FAILED  = (5*60*1000);      //If last NTP update failed, try again in 5 min
-  absolute_time_t nextUpdateTime;
-  
-  if (CheckPicoW()) {
-    do {
-      int err = GetNetworkTime(); //Get current time from NTP Server
-      DEBUG_PRINTF("GetNTP err=%d (%d=NETERR_NONE)\n",err,NETERR_NONE);      
-      if (err==NETERR_NONE) nextUpdateTime = make_timeout_time_ms(NEXTUPDATE_SUCCESS);
-      else nextUpdateTime = make_timeout_time_ms(NEXTUPDATE_FAILED);
-      updateNTPNow = false; //Reset updateNTPNow after GetNetworkTime() so that the update request is ignored if 
-                            //updateNTPNow is set to true during the execution of GetNetworkTime()      
 
-        //wait until nextUpdateTime or msg from other core
-        do {
-          uint32_t param;
-          bool msgReceived = multicore_fifo_pop_timeout_us(50*1000,&param);
-          if (msgReceived) {
-            struct IpcMsg* msg=(struct IpcMsg*)param;
-            if (msg->command == IPCCMD_WIFITEST) {
-              TestWifi((TestResult_t*)msg->data);
-            } else if (msg->command == IPCCMD_TFTP) {
-              ExecuteTFTP(msg->data /*taskid*/);
-            }
-          }
-        }while (!time_reached(nextUpdateTime) && !updateNTPNow);
-      
-    } while(1);
-  } else {
-    //Not running on PicoW
-    //Keep popping fifo queue to avoid blocking
-    while(1) multicore_fifo_pop_blocking();
-  }
-}
 
 int main() {
   #if OC_RP2350
@@ -126,6 +97,8 @@ int main() {
   InitActLed();
   InitDMAChannel();
   InitTFTPState();
+  InitUserConfig();
+  InitEventQueue();
   
   //Enable Pull-down resistors of unused GPIOs
   gpio_pull_down(0);    //UART TX on devboard
@@ -145,6 +118,9 @@ int main() {
   //Disable stdio_uart for Release Build
   stdio_set_driver_enabled(&stdio_uart, false);
 #endif
+
+  //Uthernet II Initialization
+  U2_Init();
 
   //Load userConfig and Wifi Settings from security registers
   LoadAllConfigs();  
@@ -177,9 +153,9 @@ int main() {
   // connected to Apple.
   //
 #ifdef NDEBUG
-  if (appleConnected) multicore_launch_core1(core1Main);  
+  if (appleConnected) multicore_launch_core1(Core1Main);  
 #else
-  multicore_launch_core1(core1Main);  //DEBUG build
+  multicore_launch_core1(Core1Main);  //DEBUG build. always run Apple Bus Loop
 #endif
 
   //
@@ -201,11 +177,11 @@ int main() {
   DEBUG_PRINTF("Free heap  = %d\n",GetFreeHeap());
   
   //
-  //Core0: Running Wifi if connected to Apple IIc
-  //       User Terminal if not.
+  //Core0: Run Core0Loop() if connected to Apple IIc
+  //       Run User Terminal if not.
   //
   if (appleConnected) {
-    core0Loop();  //Running Wifi
+    Core0Loop();  //No return. WIFI and background tasks
   } else {
     stdio_usb_init();
     InitPicoLed();
@@ -219,6 +195,7 @@ int main() {
     }
   }
 
+  /* unreachable */
   while(true);
   return 0;
 }

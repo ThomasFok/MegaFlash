@@ -36,13 +36,13 @@ CTFTPRXTask::CTFTPRXTask(const uint32_t unit_num,const char* hostname,const char
 //////////////////////////////////////////////////////////
 // Override Run()
 //
-void CTFTPRXTask::Run(const char* ssid, const char* wpakey){
+void CTFTPRXTask::Run(){
   tftp_critical_section_enter_blocking();
   tftp_state.status = TFTPSTATUS_WIFICONNECTING;
   tftp_critical_section_exit();
   INFO_PRINTF("tftp_state.status = TFTPSTATUS_WIFICONNECTING\n");
  
-  CTFTPTask::Run(ssid,wpakey);
+  CTFTPTask::Run();
 }
 
 //////////////////////////////////////////////////////////

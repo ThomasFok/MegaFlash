@@ -1,6 +1,6 @@
 #include "pico/stdlib.h"
+#include "pico/multicore.h"
 #include "hardware/flash.h"
-#include "hardware/sync.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,6 +38,9 @@ uint8_t configBuffer[CONFIGBUFFERSIZE];
 //=true means the setting has not been written to flash
 static bool settingsNotInFlash = false;  
   
+//SSID and WPAKEY are also used by another core.
+//This critical section protects read/write operation of ssid and wpakey
+static critical_section_t cs_wifi_authentication; 
   
 ///////////////////////////////////////////////
 // Read and Decrypt configuration from Flash
@@ -58,7 +61,13 @@ static void EncryptWriteConfigToFlash() {
   Decrypt(configBuffer,configBuffer,CONFIGBUFFERSIZE); //Restore the content of configBuffer
 }
   
-  
+///////////////////////////////////////////////
+// Init cs_wifi_authentication critical section variable
+//    
+void InitUserConfig() {
+  assert(!critical_section_is_initialized(&cs_wifi_authentication));
+  critical_section_init(&cs_wifi_authentication);
+}
 
 /////////////////////////////////////////////////////
 // Init User Settings in user config
@@ -81,8 +90,12 @@ static void InitWifiSettings() {
   pConfig->wifi_dns = 0;
   pConfig->wifi_options = WIFIOPTIONS;  
   pConfig->wifi_authType = WIFIAUTHTYPE;
+  
+  assert(critical_section_is_initialized(&cs_wifi_authentication));
+  critical_section_enter_blocking(&cs_wifi_authentication);
   memset(pConfig->wifi_ssid,0,SSIDLEN+1);       //Clear old setting for security
   memset(pConfig->wifi_wpakey,0,SSIDLEN+1);     //Clear old setting for security  
+  critical_section_exit(&cs_wifi_authentication);
 }
 
 /////////////////////////////////////////////////////
@@ -179,6 +192,8 @@ bool SaveWifiSettings(const uint8_t *settingPtr) {
   }  
   
   //Clear old setting for security
+  assert(critical_section_is_initialized(&cs_wifi_authentication));
+  critical_section_enter_blocking(&cs_wifi_authentication);
   memset(pConfig->wifi_ssid,0,SSIDLEN+1);       
   memset(pConfig->wifi_wpakey,0,WPAKEYLEN+1);  
   
@@ -190,6 +205,7 @@ bool SaveWifiSettings(const uint8_t *settingPtr) {
   pConfig->wifi_ssid[SSIDLEN] = '\0';
   strncpy(pConfig->wifi_wpakey,src->wpakey,WPAKEYLEN);
   pConfig->wifi_wpakey[WPAKEYLEN] = '\0'; 
+  critical_section_exit(&cs_wifi_authentication);
   
   //Current implementation is to ignore the value from Apple and
   //set them to 0.
@@ -304,6 +320,46 @@ const char* GetSSID() {
 
 const char* GetWPAKey() {
   return pConfig->wifi_wpakey;
+}
+
+/**
+ *  \brief Copy SSID and WPAKEY string to provided buffers
+ *  
+ *  \param [out] ssid_buf dest. buffer for SSID. Size must be at least SSIDLEN+1
+ *  \param [in] wpakey_buf dest. buffer for WPAKEY. Size must be at least WPAKEYLEN+1
+ *  
+ *  \details SSID and WPAKEY are also used by another core. So, another core should get a local
+ *  copy to ensure data integrity. critical section is also used to protect ssid and wpakey
+ *  being modified during copying.
+ */
+void CopyWifiAuthentication(char* ssid_buf, char* wpakey_buf) {
+  assert(critical_section_is_initialized(&cs_wifi_authentication));
+  critical_section_enter_blocking(&cs_wifi_authentication);  
+  if (ssid_buf  != NULL) strcpy(ssid_buf,pConfig->wifi_ssid);
+  if (wpakey_buf!= NULL) strcpy(wpakey_buf,pConfig->wifi_wpakey);
+  critical_section_exit(&cs_wifi_authentication);  
+}
+
+/**
+ *  \brief Compare parameter str with SSID in user config in thread-safe manner
+ *  
+ *  \param [in] str String to be compared
+ *  \return same as strcmp()
+ *  
+ *  \details The critical section ensure the SSID string in
+ *  user config cannot be modified during execution of strcmp.
+ */
+int SSID_strcmp(const char* str) {
+  assert(str);
+  assert(critical_section_is_initialized(&cs_wifi_authentication));
+  critical_section_enter_blocking(&cs_wifi_authentication);  
+  int result = strcmp(str,pConfig->wifi_ssid);
+  critical_section_exit(&cs_wifi_authentication);
+  return result;  
+}
+
+bool IsSSIDConfigured() {
+  return pConfig->wifi_ssid[0]!='\0';
 }
 
 uint8_t GetConfigByte1() {
