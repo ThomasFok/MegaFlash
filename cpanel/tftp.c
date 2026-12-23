@@ -118,7 +118,7 @@ static void PrintUploadConfirmation(const uint8_t selectedUnit,const char *filen
   cputs(strRemote_);
   cputs(strFilename);
   newline();
-  PrintStringTwoLines(filename,FILENAME_WDTH);
+  PrintStringTwoLines((char*)filename,FILENAME_WDTH);
   newline2();
   newline();
 }
@@ -332,9 +332,9 @@ static void TFTPStatusLoop() {
     //80=45Hz, 90=38Hz, 100=32Hz, 110=27Hz, 130=20Hz, 140=18Hz
     Delay(150); //Refresh Rate: 16Hz at 1MHz, 34Hz at 4MHz
 
-    //Update the clock every 16 iteration
+    //Update the status line every 16 iterations
     ++count;
-    if ((count&0x0f)==0) DisplayTime();
+    if ((count&0x0f)==0) DisplayStatus();
 
     GetTFTPStatus(PB_WIDTH);
     completed = GetParam8();  //1=Completed successfully, -1=Completed with error, 0=in progress

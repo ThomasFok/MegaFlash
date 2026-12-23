@@ -147,8 +147,7 @@ bmloc:                                  ;Physical Address of boot menu in ROM
                 
                 .org BMRUN              ;Switch to absolute code
 tmpptr          := $02                  ;$02-$03 as temporary pointer
-counter         := $04                  ;Use $04-05 as counter
-mfexist         := $06                  ;=0 if megaflash exist
+mfexist         := $04                  ;=0 if megaflash exist
 
 
 bmstart:        
@@ -167,6 +166,7 @@ bmstart:
 ; menumsg, chkmegaflash and showcpuspeed are in aux ROM bank
 ;
 again:    
+                sta setaltchar          ;enable MouseText
                 sta rombank             ;switch to aux ROM bank
                 
                 jsr chkmegaflash        ;The routine is in aux bank         
@@ -201,6 +201,7 @@ nextmsg:        sta tmpptr+1    ;High Byte of addr
                 pha             ;Save the keyboard input
                 jsr appleii     ;Clear Screen and Show Apple II to
                                 ;give instant feedback to user
+                sta clraltchar  ;Disable MouseText
                 pla             ;Restore the keyboard input
                 
                 ;Esc key to reboot
@@ -342,16 +343,27 @@ NFMSGLEN        = (*-notfoundmsg)
 ;--------------------------
 ;getkey
 ;A small routine to get keyboard input
-;It also displays time regularly.
+;It also displays time and WIFI status regularly.
+;
+;Use x and y registers as a 16-bit delay counter.
+;The initial values of x and y do not matter since
+;They affect the delay time of first iteration only
+;
+;Output: A=pressed key code
+;
 getkeyloop:         
                 lda acia1cmd    ;Touch slot 1 ($C09A) to slow down on IIC+ and IIC with ZIP CHIP
 
-                ;display time if counter = 0
-                inc counter
+                ;display time and WIFI status if x:y=0
+                inx             ;Low Byte
                 bne :+
-                inc counter+1
+                iny             ;High Byte
                 bne :+
-getkey:         jsr displaytime
+getkey:         jsr displaystatus
+                ;y-register may be changed by displaystatus
+                ;Reset it. This value also controls the delay time.
+                ;Higher this value, shorter the update interval.
+                ldy #150
 :        
                 lda kbd
                 bpl getkeyloop  ;Wait Until kbd strobe bit is set
@@ -408,25 +420,41 @@ execute:        sta cmdreg
 rts0:           rts
 
 ;--------------------------------------------------------------------
-; Display Time
+; Display Time and WIFI Status
 ; Get a preformatted time string from MegaFlash
 ; then display on screen by copying to screen memory
 ;    
-displaytime:
+displaystatus:
                 lda mfexist
                 bne rts0
 
+                ;Show Time
                 lda #CMD_GETTIMESTR
                 jsr execute
          
                 ;Copy the result to screen memory
+                ldx #32
+                jsr showstatusstr
+                
+                ;Show WIFI Status (Pico Firmware V1.3+)
+                lda #CMD_GETWIFISTATUS
+                jsr execute
+                bvs rts0        ;CMD_GETWIFISTATUS not supported before Pico V1.3. Don't show the string if error
                 ldx #0
-:               lda paramreg
-                sta LINE24+32,x   ;x=32, y=23
+                ;fall-through to showstatusstr
+                
+;--------------------------------------------------------------------
+; Show a pre-formatted string from parameter buffer to status line
+; by copying character codes directly to screen memory.
+; x = screen horizontal offset
+;                    
+showstatusstr:
+@loop:          lda paramreg
+                beq @end
+                sta LINE24,x   
                 inx
-                cpx #8
-                bne :-
-                rts
+                bra @loop
+@end:           rts
 
 
                 .assert (*-BMRUN) <=512, error, "Boot Menu >512 bytes"

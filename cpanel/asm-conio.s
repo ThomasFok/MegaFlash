@@ -59,7 +59,7 @@ _fillchar_direct:
 ;/////////////////////////////////////////////////////////
 ; char __fastcall__ getchar(char cursor)
 ; Wait for keyboard input and display a blinking cursor
-; It also calls DisplayTime regularly to update the clock.
+; It also calls DisplayStatus regularly to update the clock.
 ;
 ; Input - c cursor character
 ;
@@ -67,7 +67,7 @@ _fillchar_direct:
 ;
 ; The cursor alternates between a checkerboard and specified
 ; cursor character.
-                .import _DisplayTime
+                .import _DisplayStatus
 _cgetchar:
                 prevchar  = tmp1
                 whichchar = tmp2        ;The cursor is blinking.
@@ -111,7 +111,7 @@ _cgetchar:
                 bra :+
         
 @showchecker:   ;Update Clock before show checkerboard char
-                jsr _DisplayTime
+                jsr _DisplayStatus
 
                 lda #$7F | $80          ;Checkerboard
 :               jsr putchardirect	

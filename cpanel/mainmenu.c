@@ -229,7 +229,7 @@ void DoMainMenu() {
       gotoxy(0,17);
       cputs(mmPrompt);
       ShowAllOptions();
-      DisplayTime();
+      DisplayStatus();
     }
 
     do {
