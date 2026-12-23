@@ -7,7 +7,8 @@ MegaFlash is an internal storage device for Apple IIc/IIc plus computer.
 ## Feature List
 
 - 128MB/256MB Capacity, divided into 4/8 ProDOS Drives
-- 400kB RAM Disk
+- Uthernet II Emulation (Pico Firmware V1.3)
+- 320kB RAM Disk
 - ROM Disk for Disaster Recovery
 - 256kB Slinky Emulation on stock firmware
 - Boot Menu (Similar to ROM4X/5X)
