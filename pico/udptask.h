@@ -108,7 +108,6 @@ public:
   
 protected:
   void InitCyw43();
-  bool hasInitedCyw43;
   
   //
   // Wifi Connection

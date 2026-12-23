@@ -95,12 +95,6 @@ typedef enum {
 #define DATAREG   2 /*$C0C2*/
 #define IDREG     3 /*$C0C3*/
 
-/* Uthernet II window. $C0C0-$C0C3 stay MegaFlash. */
-//REMOVE
-#define U2_C0X_OFFSET 4 /*$C0C4*/
-#define U2_C0X_LAST   7 /*$C0C7*/
-
-
 
 //ProDOS/SmartPort ReadBlock/WriteBlock Error Code
 typedef enum {
