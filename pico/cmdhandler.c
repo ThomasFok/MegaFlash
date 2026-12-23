@@ -269,6 +269,12 @@ static void DoGetWifiStatus(){
   uint8_t resultCode=0;
   char resultChar=0;
   
+  //Only PicoW has network function
+  if (!CheckPicoW()) {
+    SetError(MFERR_NOTPICOW);
+    goto exit;
+  }  
+  
   if (wifiStatus == WIFI_CONNECTED){
     resultCode = 0x80;
     resultChar = 0x44;   //MouseText Tick character (high bit clear)
@@ -294,11 +300,12 @@ static void DoGetWifiStatus(){
   
   //Replace '?' with tick, hourglass or X
   parameterBuffer[5]= resultChar;
+  ClearError();
   
+exit:
   dataBufferTransferMode = MODE_LINEAR; 
   ResetDataPointer();
   ResetParamPointer();
-  ClearError();
 }
 
 
