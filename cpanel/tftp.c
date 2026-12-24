@@ -232,10 +232,7 @@ again2:
   }  
   strcpy(filename,ti_textBuffer);
   
-  //Copy hostname and filename to data buffer
-  SendCommand(CMD_RESETDATAPTR);
-  CopyStringToDataBuffer(hostname);
-  CopyStringToDataBuffer(filename);
+
     
     
   ///////////////////////////////////////////////////////////
@@ -287,6 +284,12 @@ again2:
   //Send TFTPRun command
   gotoStatus();
   cputs(strStarting); 
+  
+  //StartTFTP() requires the hostname and filename are already in data buffer
+  //Copy hostname and filename to data buffer
+  SendCommand(CMD_RESETDATAPTR);
+  CopyStringToDataBuffer(hostname);
+  CopyStringToDataBuffer(filename);
   error = StartTFTP(01/*flag*/,dir,selectedUnit);
   if (error!=MFERR_NONE) {
     if (error=MFERR_TIMEOUT) {
