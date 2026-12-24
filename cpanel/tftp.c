@@ -232,9 +232,6 @@ again2:
   }  
   strcpy(filename,ti_textBuffer);
   
-
-    
-    
   ///////////////////////////////////////////////////////////
   //
   //    Page 4 - Confirm
@@ -246,7 +243,7 @@ again2:
   
   gotoxy00();
   if (dir == DIR_RX) PrintDownloadConfirmation(selectedUnit);
-  else PrintUploadConfirmation(selectedUnit,(char*)ti_textBuffer); //ti_textBuffer still stores the filename
+  else PrintUploadConfirmation(selectedUnit,filename); 
   
   //Ask user to type CONFIRM
   if (!AskUserToConfirm()) return;
