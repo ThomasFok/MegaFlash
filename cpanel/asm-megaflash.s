@@ -623,11 +623,11 @@ _GetParam16:
 ;///////////////////////////////////////////////////////// 
 ; uint8_t __fastcall__ StartTFTP(uint8_t flag,uint8_t dir,uint8_t unitNum)
 ; Send CMD_TFTPRUN command
-; Assume hostname and filename is already in data buffer
+; Requires hostname and filename are already in data buffer
 ;
-; Input: unitNum - Unit Number
+; Input: flag    - Bit0: To save hostname to User Config
 ;        dir     - 0=Download From Server, 1=Upload to Server
-;        flag    - Bit0: To save hostname to User Config
+;        unitNum - Unit Number
 ;
 ; Output: uint8_t - Error Code
 ;
