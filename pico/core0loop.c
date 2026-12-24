@@ -111,8 +111,8 @@ static void DispatchEvent(const struct event_t* event) {
     case EVENT_RUN_TFTP:
       ExecuteTFTP(event->data /*taskid*/);
       return;
-    case EVENT_RUN_RECONNECTWIFI_CORE0:
-      ReconnectWifiViaEventBlocking(event->data);
+    case EVENT_RUN_U2_ENSUREWIFI:
+      U2_EnsureWifi_Blocking(event->data);  //Block Events, but not async context worker
       return;
     default:
       break;

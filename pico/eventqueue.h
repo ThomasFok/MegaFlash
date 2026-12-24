@@ -19,7 +19,7 @@ typedef enum {
   
   EVENT_RUN_WIFITEST,
   EVENT_RUN_TFTP,
-  EVENT_RUN_RECONNECTWIFI_CORE0,
+  EVENT_RUN_U2_ENSUREWIFI,   //Ask core 0 to run U2_EnsureWifi_Blocking() function
   EVENT_NTPENABLED_CHANGED,  //Tell core 0 NTP Enabled user configuration is changed.
   EVENT_WIFISETTING_CHANGED, //Tell core 0 WIFI Setting user configuration is changed.
 } EventType_t;

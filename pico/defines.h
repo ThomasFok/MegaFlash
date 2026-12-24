@@ -107,5 +107,13 @@ typedef enum {
 }rwerror_t;
 
 
+//CPU core names for easy identification
+//CPU Core 0 is for processing Network Tasks
+//CPU COre 1 is for processing commands from Apple
+enum  {
+  NETWORK_CORE = 0,
+  COMMAND_CORE = 1
+};
+
 
 #endif
