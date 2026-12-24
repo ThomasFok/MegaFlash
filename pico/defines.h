@@ -10,8 +10,8 @@
 
 ****************************************************/
 
-#define FIRMWAREVER     0x0012
-#define FIRMWAREVERSTR  "V1.3.0"
+#define FIRMWAREVER     0x0013
+#define FIRMWAREVERSTR  "V1.3.1"
 // 0x0000 = V0.1
 // 0x0001 = V0.2   18-Apr-2025
 // 0x0002 = V0.3   05-May-2025
@@ -31,6 +31,7 @@
 // 0x0010 = V1.1.12 04-Sep-2026
 // 0x0011 = V1.2.0  23-Nov-2026
 // 0x0012 = V1.3.0  23-Dec-2026
+// 0x0013 = V1.3.1  24-Dec-2026
 
 //Deivce Signature Bytes
 #define SIGNATURE1 0x88
