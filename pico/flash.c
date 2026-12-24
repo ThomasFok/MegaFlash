@@ -180,7 +180,7 @@ static void Enable4BytesAddressing(const uint device_num) {
 //
 // Input: Device Number
 //
-static void __no_inline_not_in_flash_func(WriteEnable)(const uint device_num) {
+static void WriteEnable(const uint device_num) {
   const uint8_t msg[]={0x06};  //Write Enable command
   
   enable_spi0(device_num);
@@ -273,7 +273,7 @@ static uint8_t DieSelect_Winbond(const uint device_num, const uint8_t die_id) {
 // Output: Status Register-1
 //
 // Note Status Register-1 are the same on WinBond and ISSI
-static uint8_t __no_inline_not_in_flash_func(ReadStatus1)(const uint device_num) {
+static uint8_t ReadStatus1(const uint device_num) {
   //Read Status Register-1 Command + 1 Byte Result
   uint8_t txbuffer[2]={0x05};  
   uint8_t rxbuffer[2];
@@ -770,7 +770,7 @@ bool WriteUserConfigBlock(const uint8_t *src) {
 //
 // Output: blockloc_t struct
 //
-static blockloc_t __no_inline_not_in_flash_func(GetBlockLoc)(uint unit_num, const uint block_num) {
+static blockloc_t GetBlockLoc(uint unit_num, const uint block_num) {
   assert(unit_num != 0);
   assert(unit_num <= GetUnitCountFlashActual());
 
@@ -930,7 +930,7 @@ void EraseEverything() {
 //
 // Output: CRC32 of the block data
 //
-static uint32_t __no_inline_not_in_flash_func(ReadOneBlock)(const blockloc_t blockloc, uint8_t* dest) { 
+static uint32_t ReadOneBlock(const blockloc_t blockloc, uint8_t* dest) { 
   uint32_t block_address = blockloc.block_address;
   
   //The lowest 9 bits of block_address should be 0.
@@ -970,7 +970,7 @@ static uint32_t __no_inline_not_in_flash_func(ReadOneBlock)(const blockloc_t blo
 //
 // Output: CRC32 of the sector data
 //
-static uint32_t __no_inline_not_in_flash_func(ReadSector)(const uint device_num,uint32_t sector_address,uint8_t* destBuffer){
+static uint32_t ReadSector(const uint device_num,uint32_t sector_address,uint8_t* destBuffer){
   uint8_t msg[6];
   
   //Make sure it aligns at the begining of a sector
@@ -1039,7 +1039,7 @@ static void ProgramOnePage(const uint device_num,uint32_t page_address,const uin
 //
 // Output: true if they are identical.
 //
-static bool __no_inline_not_in_flash_func(VerifyOneBlock)(const uint8_t* buf1, const uint8_t* buf2) {
+static bool VerifyOneBlock(const uint8_t* buf1, const uint8_t* buf2) {
   const uint32_t *p1 = (const uint32_t*)buf1;
   const uint32_t *p2 = (const uint32_t*)buf2; 
   
@@ -1065,7 +1065,7 @@ static bool __no_inline_not_in_flash_func(VerifyOneBlock)(const uint8_t* buf1, c
 //
 // Output: true if an erase operation is needed.
 //
-static bool __no_inline_not_in_flash_func(IsEraseNeeded)(const uint8_t* src_buffer, const uint8_t* flash_buffer) {
+static bool IsEraseNeeded(const uint8_t* src_buffer, const uint8_t* flash_buffer) {
   const uint32_t* src_data   = (const uint32_t*)src_buffer;   /* Data to be written */
   const uint32_t* flash_data = (const uint32_t*)flash_buffer; /* Data currently in flash */
   
@@ -1085,7 +1085,7 @@ static bool __no_inline_not_in_flash_func(IsEraseNeeded)(const uint8_t* src_buff
 //
 // Output: true if all the bytes in the page are FFh
 //
-static bool __no_inline_not_in_flash_func(IsEmptyPage)(const uint8_t* src_buffer) {
+static bool IsEmptyPage(const uint8_t* src_buffer) {
   const uint32_t* src_data = (const uint32_t*)src_buffer;
   
   for(uint i=PAGESIZE/4;i!=0;--i) {   
@@ -1199,7 +1199,7 @@ static bool WriteOneBlockWithErase(const blockloc_t blockloc, const uint8_t* src
 //
 // Output: true if write operation is successful
 //
-static bool __no_inline_not_in_flash_func(WriteOneBlockWithoutErase)(const blockloc_t blockloc, const uint8_t* src_buffer) {
+static bool WriteOneBlockWithoutErase(const blockloc_t blockloc, const uint8_t* src_buffer) {
   //
   //Step 1: Calculate the CRC32 of the data in src_buffer in Background by DMA
   SetCRC32Seed(GetMemoryDMAChannel(),DEFAULT_CRC32_SEED);
@@ -1232,7 +1232,7 @@ static bool __no_inline_not_in_flash_func(WriteOneBlockWithoutErase)(const block
 //
 // Output: true if write operation is successful
 //
-static bool __no_inline_not_in_flash_func(WriteOneBlock)(const blockloc_t blockloc, const uint8_t* src_buffer) {
+static bool WriteOneBlock(const blockloc_t blockloc, const uint8_t* src_buffer) {
     //
     //Step 1: Read the block from Flash to sector_buffer;
     ReadOneBlock(blockloc, sector_buffer);
@@ -1716,7 +1716,7 @@ static void __no_inline_not_in_flash_func(CopyBitInversion)(uint8_t* dest_buffer
 //
 // Output: SP_NOERR, SP_IOERR
 //
-rwerror_t __no_inline_not_in_flash_func(ReadBlockFlash)(const uint unit_num, const uint block_num, uint8_t* dest_buffer) {
+rwerror_t ReadBlockFlash(const uint unit_num, const uint block_num, uint8_t* dest_buffer) {
   const blockloc_t blockloc = GetBlockLoc(unit_num, block_num);
   
   MUTEXLOCK();  
@@ -1736,7 +1736,7 @@ rwerror_t __no_inline_not_in_flash_func(ReadBlockFlash)(const uint unit_num, con
 //
 // Output: SP_NOERR, SP_IOERR
 //
-rwerror_t __no_inline_not_in_flash_func(WriteBlockFlash)(const uint unit_num, const uint block_num, const uint8_t* src_buffer){
+rwerror_t WriteBlockFlash(const uint unit_num, const uint block_num, const uint8_t* src_buffer){
   const blockloc_t blockloc = GetBlockLoc(unit_num, block_num);
   
   MUTEXLOCK();   

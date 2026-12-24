@@ -38,7 +38,7 @@ uint GetTotalUnitCount() {
 //
 // Input: unitNum - Unit Number
 //
-bool __no_inline_not_in_flash_func(IsValidUnitNum)(const uint unitNum) {
+bool IsValidUnitNum(const uint unitNum) {
   return unitNum!=0 && unitNum<=GetTotalUnitCount();
 }
 
@@ -70,7 +70,7 @@ bool __no_inline_not_in_flash_func(IsValidUnitNum)(const uint unitNum) {
 //For example, if Romdisk is enabled and the Smartport unit number = 2, it will report
 //medium type is Flash and medium unit number is 1 (since it is the first drive of Flash)
 //
-static void __no_inline_not_in_flash_func(TranslateUnitNum)(uint unitNum, MediaType *typeOut, uint *mediumUnitNumOut) {
+static void TranslateUnitNum(uint unitNum, MediaType *typeOut, uint *mediumUnitNumOut) {
   assert(IsValidUnitNum(unitNum));
   assert(typeOut!=NULL);
   assert(mediumUnitNumOut!=NULL);
@@ -116,7 +116,7 @@ uint GetRamdiskUnitNum() {
 //
 // Input: unitNum - Unit Number
 //
-bool __no_inline_not_in_flash_func(IsUnitWritable)(const uint unitNum) {
+bool IsUnitWritable(const uint unitNum) {
   assert(IsValidUnitNum(unitNum));
   
   uint mediumUnitNum;
@@ -141,7 +141,7 @@ bool __no_inline_not_in_flash_func(IsUnitWritable)(const uint unitNum) {
 // To avoid potential problem, the size of flash unit reported to ProDOS is
 // 65535. Use GetBlockCountActual() to get the actual capacity of a unit.
 //
-uint32_t __no_inline_not_in_flash_func(GetBlockCount)(const uint unitNum) {
+uint32_t GetBlockCount(const uint unitNum) {
   uint mediumUnitNum;
   MediaType type;
   TranslateUnitNum(unitNum,&type,&mediumUnitNum);
@@ -243,7 +243,7 @@ int GetMediumType(const uint unitNum) {
 //
 // Output: uint - MegaFlash error code
 //
-uint __no_inline_not_in_flash_func(ReadBlock)(const uint unitNum, const uint blockNum, uint8_t* destBuffer,uint8_t* spErrorOut) {
+uint ReadBlock(const uint unitNum, const uint blockNum, uint8_t* destBuffer,uint8_t* spErrorOut) {
   rwerror_t spResult = SP_NOERR;
   uint retValue = MFERR_NONE;
   
@@ -304,7 +304,7 @@ exit:
 //
 // Output: uint - MegaFlash error code
 //
-uint __no_inline_not_in_flash_func(WriteBlock)(const uint unitNum, const uint blockNum, uint8_t* srcBuffer,uint8_t* spErrorOut) {
+uint WriteBlock(const uint unitNum, const uint blockNum, uint8_t* srcBuffer,uint8_t* spErrorOut) {
   rwerror_t spResult = SP_NOERR;
   uint retValue = MFERR_NONE;
   

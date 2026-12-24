@@ -105,7 +105,7 @@ void SetupFlashUnitMapping() {
 //
 // Output: uintCount - Number of ProDOS drives
 //
-uint32_t __no_inline_not_in_flash_func(GetUnitCountFlashEnabled)(){
+uint32_t GetUnitCountFlashEnabled(){
   return mappingEnabled?unitCountFlashEnabled:GetUnitCountFlashActual();
 }
 
@@ -117,7 +117,7 @@ uint32_t __no_inline_not_in_flash_func(GetUnitCountFlashEnabled)(){
 //
 // Output: mediumUnitNum
 //
-uint32_t __no_inline_not_in_flash_func(MapFlashUnitNum)(uint32_t logicalUnitNum) {
+uint32_t MapFlashUnitNum(uint32_t logicalUnitNum) {
   //validate logicalUnitNum
   if (logicalUnitNum>MAXFLASHUNITCOUNT) {
     assert(false);
