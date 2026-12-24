@@ -65,6 +65,11 @@ static void EncryptWriteConfigToFlash() {
 // Init cs_wifi_authentication critical section variable
 //    
 void InitUserConfig() {
+  //If the size of Config_t changes, there is something wrong.
+  static_assert(sizeof(Config_t) == 228);
+  //Make sure Config_t fits in configBuffer
+  static_assert(sizeof(Config_t) <= CONFIGBUFFERSIZE);
+  
   assert(!critical_section_is_initialized(&cs_wifi_authentication));
   critical_section_init(&cs_wifi_authentication);
 }
