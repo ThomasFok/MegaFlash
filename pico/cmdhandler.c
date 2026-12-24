@@ -63,7 +63,7 @@ static void __no_inline_not_in_flash_func(ClearError)() {
 static void __no_inline_not_in_flash_func(SetError)(const uint8_t errorCode) {
   assert(errorCode < 32);
   ClearErrorInline();
-  if (errorCode) registers.r[STATUSREG] |= ERRORFLAG | errorCode;
+  if (errorCode!=MFERR_NONE) registers.r[STATUSREG] |= ERRORFLAG | errorCode;
 }
 
 /////////////////////////////////////////////////////////////
@@ -102,7 +102,7 @@ static void __no_inline_not_in_flash_func(ResetParamPointer)() {
 // 
 // Output: bool - key is present.
 //
-static bool __no_inline_not_in_flash_func(CheckWriteEnableKey)(const uint32_t index) {
+static bool CheckWriteEnableKey(const uint32_t index) {
   if (parameterBuffer[index] == WRITEENABLEKEY) {
     parameterBuffer[index] = 0; //Destroy the key
     return true;
@@ -211,7 +211,6 @@ static void DoGetDeviceInfo() {
     
   ResetParamPointer();
   ResetDataPointer();
-  ClearError();
 }
 
 /////////////////////////////////////////////////////////////
@@ -235,7 +234,6 @@ static void DoGetInfoString(){
 
   dataBufferTransferMode = MODE_LINEAR; 
   ResetDataPointer();
-  ClearError();
 }
 
 /////////////////////////////////////////////////////////////
@@ -300,7 +298,6 @@ static void DoGetWifiStatus(){
   
   //Replace '?' with tick, hourglass or X
   parameterBuffer[5]= resultChar;
-  ClearError();
   
 exit:
   dataBufferTransferMode = MODE_LINEAR; 
@@ -325,8 +322,6 @@ static void DoGetDeviceStatus() {
   parameterBuffer[0] = numOfUnit; 
   if (numOfUnit == 0) {
     SetError(MFERR_NOFLASH);
-  } else {
-    ClearError();
   }
   
   ResetParamPointer();
@@ -363,7 +358,6 @@ static void DoGetUnitStatus() {
   parameterBuffer[0]= (uint8_t)blockCount;  blockCount>>=8;
   parameterBuffer[1]= (uint8_t)blockCount;  blockCount>>=8;
   parameterBuffer[2]= (uint8_t)blockCount;
-  ClearError();
 
 exit:  
   ResetParamPointer();
@@ -419,13 +413,10 @@ exit:
 // output of ReadBlock and WriteBlock calls is ProDOS/Smartport 
 // error code. The driver may return this code back to ProDOS/Smartport.
 // If it is zero, it means no error.
-static void __no_inline_not_in_flash_func(DoReadBlock)() {
+static void DoReadBlock() {
   uint unitNum = parameterBuffer[0];
   const uint blockNum = parameterBuffer[1] | parameterBuffer[2]<<8 | parameterBuffer[3]<<16;
   
-  //Assume no error
-  ClearError();   
-
   uint error = ReadBlock(unitNum, blockNum, dataBuffer,&parameterBuffer[0]);
   SetError(error);
   
@@ -453,14 +444,13 @@ exit:
 //   MFERR_INVALIDWEKEY
 //   MFERR_RWERROR
 // 
-static void __no_inline_not_in_flash_func(DoWriteBlock)() {
+static void DoWriteBlock() {
   uint unitNum = parameterBuffer[0];
   const uint blockNum = parameterBuffer[1] | parameterBuffer[2]<<8 | parameterBuffer[3]<<16;
   
   //Validate Write Enable Key, to avoid unintented Write
   if (!CheckWriteEnableKey(4)) {
     parameterBuffer[0] = SP_IOERR;  //Return I/O Error code
-    SetError(MFERR_INVALIDWEKEY);
     goto exit;
   }  
 
@@ -486,9 +476,7 @@ exit:
 //
 static void DoGetProdosTime(){
   GetProdosTimestamp(parameterBuffer);
-  
   ResetParamPointer();
-  ClearError(); 
 }
 
 //////////////////////////////////////////////////////
@@ -507,9 +495,7 @@ static void DoGetProdosTime(){
 //
 static void DoGetProdos25Time(){
   GetProdos25Timestamp(parameterBuffer);
-  
   ResetParamPointer();
-  ClearError();
 }
 
 //////////////////////////////////////////////////////
@@ -569,7 +555,6 @@ static void DoGetTimeString(){
   parameterBuffer[STRLEN] ='\0';
   
   ResetParamPointer();
-  ClearError();
 }
 
 //////////////////////////////////////////////////////
@@ -587,9 +572,6 @@ static void DoGetTimeString(){
 // Note: Currently, this command is not used by Apple firmware.
 // But it makes a clock setting application program possible.
 static void DoSetRTC_Prodos(){
-  //Assume no error
-  ClearError();   
-
   //Validate Write Enable Key, to avoid unintented Write
   if (!CheckWriteEnableKey(4)) {
     goto exit;
@@ -619,9 +601,6 @@ exit:
 // Note: Currently, this command is not used by Apple firmware.
 // But it makes a clock setting application program possible.
 static void DoSetRTC_Prodos25(){
-  //Assume no error
-  ClearError();   
-
   //Validate Write Enable Key, to avoid unintented Write
   if (!CheckWriteEnableKey(6)) {
     goto exit;
@@ -656,9 +635,6 @@ static void DoWriteBlockSizeToVDH() {
   uint8_t buffer[BLOCKSIZE];
   uint unitNum = parameterBuffer[0];
   uint error;
-  
-  //Assume no error
-  ClearError();    
   
   //Validate Write Enable Key, to avoid unintented Write
   if (!CheckWriteEnableKey(1)) {
@@ -719,7 +695,6 @@ static void DoLoadCPanel() {
     //Copy Control Panel Program code to Data Buffer
     //No need to use DMA since the page size is 256 bytes only
     memcpy(dataBuffer, cpanelData+page*256, 256);
-    ClearError();
   } else {
     //invalid page number
     SetError(MFERR_INVALIDPAGE);
@@ -743,9 +718,6 @@ static void DoLoadCPanel() {
 // Possible Errors:
 //   MFERR_INVALIDWEKEY
 static void DoSaveWifiSettings() { 
-  //Assume no error
-  ClearError();   
-  
   //Validate Write Enable Key, to avoid unintented Write
   if (!CheckWriteEnableKey(0)) {
     goto exit;
@@ -775,9 +747,6 @@ exit:
 //   MFERR_INVALIDWEKEY
 //   MFERR_USERCONFIG
 static void DoSaveUserSettings() {
-  //Assume no error
-  ClearError();   
-  
   //Validate Write Enable Key, to avoid unintented Write
   if (!CheckWriteEnableKey(0)) {
     goto exit;
@@ -803,7 +772,6 @@ exit:
 //
 static void DoGetUserSettings(){
   GetUserSettings(dataBuffer);
-  ClearError();
   dataBufferTransferMode = MODE_LINEAR;   
   ResetDataPointer();
 } 
@@ -818,9 +786,7 @@ static void DoGetUserSettings(){
 static void DoGetConfigBytes() {
   parameterBuffer[0]=GetConfigByte1();
   parameterBuffer[1]=GetConfigByte2();
-  
   ResetParamPointer();
-  ClearError();
 }
 
 /////////////////////////////////////////////////////////////
@@ -839,8 +805,6 @@ static void DoEraseUserSettings() {
   EraseUserSettingsFromFlash();
   Reconfig();  //User Config changed.
   InformCore0NtpClientEnabledChanged();
-  
-  ClearError();
 }
 
 /////////////////////////////////////////////////////////////
@@ -859,8 +823,6 @@ static void DoEraseWifiSettings() {
   EraseWifiSettingsFromFlash();
   Reconfig();  //User Config changed.  
   InformCore0WifiSettingChanged();
-  
-  ClearError();
 }
 
 /////////////////////////////////////////////////////////////
@@ -878,8 +840,6 @@ static void DoEraseAdvancedSettings() {
   
   EraseAdvancedSettingsFromFlash();
   Reconfig();  //User Config changed.  
-  
-  ClearError();  
 }
 
 /////////////////////////////////////////////////////////////
@@ -899,8 +859,6 @@ static void DoEraseAllSettings() {
   Reconfig();  //User Config changed.
   InformCore0WifiSettingChanged();
   InformCore0NtpClientEnabledChanged();
-  
-  ClearError();
 }
 
 ///////////////////////////////////////////////////////////////
@@ -1064,7 +1022,6 @@ static void DoTestWifi() {
     goto exit;
   }
 
-  ClearError();
   parameterBuffer[0] = (uint8_t)testResult.error;
   memcpy(parameterBuffer+1, &testResult, sizeof(ip4_addr_t)*4);
   
@@ -1103,9 +1060,6 @@ static void DoFormatDisk() {
   uint unitNum = parameterBuffer[0];
   const uint32_t blockCount = parameterBuffer[1] | parameterBuffer[2]<<8 | parameterBuffer[3]<<16;
   char* volName = parameterBuffer + 5;
-  
-  //Assume no error
-  ClearError();   
   
   //Validate Write Enable Key, to avoid unintented Write
   if (!CheckWriteEnableKey(4)) {
@@ -1170,9 +1124,6 @@ exit:
 static void DoEraseDisk() {
   uint unitNum = parameterBuffer[0];
   
-  //Assume no error
-  ClearError();   
-  
   //Validate Write Enable Key, to avoid unintented Write
   if (!CheckWriteEnableKey(1)) {
     parameterBuffer[0] = SP_IOERR;  //Return I/O Error code
@@ -1225,9 +1176,6 @@ static void DoGetVolumeInfo() {
   VolumeInfo info;
   uint unitNum = parameterBuffer[0];
 
-  //Assume no error
-  ClearError();   
-  
   if (!IsValidUnitNum(unitNum)) {
     SetError(MFERR_INVALIDUNIT);
     goto exit;
@@ -1347,9 +1295,6 @@ extern volatile tftp_state_t tftp_state;
 static void DoTFTPRun() {
   const uint32_t TIMEOUT_MS = 30*1000; //30 Seconds. 
   
-  //Assume no error
-  ClearError();     
-  
   //Running on Pico W?
   if (!CheckPicoW()) {
     parameterBuffer[0] = NETERR_NOTPICOW;
@@ -1462,8 +1407,6 @@ exit:
 //
 // Note: Block Transferred can be 65536. So, it is a 32-bit integer
 static void DoTFTPStatus() {
-  ClearError(); //Assume no error
-  
   //Only PicoW has network function
   if (!CheckPicoW()) {
     SetError(MFERR_NOTPICOW);
@@ -1555,7 +1498,6 @@ static void DoTFTPGetLastServer() {
 static void DoTFTPSaveLastServer() {
   char* hostname = dataBuffer;
   SaveTFTPLastServer(strtrim(hostname));  
-  ClearError();
 }
 
 
@@ -1568,42 +1510,39 @@ static void DoTFTPSaveLastServer() {
 //
 // Input: command code
 //
-void __no_inline_not_in_flash_func(DoCommand)(const uint32_t command) {
+void DoCommand(const uint32_t command) {
   TurnOnActLed();
+  
+  //Clear Error Flag and Error Code before execution of commands
+  ClearErrorInline();
+  
   switch(command) {
     case CMD_RESETBOTHPTRS:
       ResetDataPointerInline();
       ResetParamPointerInline();
-      ClearErrorInline();
       break;
     case CMD_RESETDATAPTR:
       ResetDataPointerInline();
-      ClearErrorInline();
       break;
     case CMD_RESETPARAMPTR:
       ResetDataPointerInline();
-      ClearErrorInline();
       break;
     case CMD_MODELINEAR:
       dataBufferTransferMode = MODE_LINEAR;
       ResetDataPointerInline();
-      ClearErrorInline();
       break;
     case CMD_MODEINTERLEAVED:
       dataBufferTransferMode = MODE_INTERLEAVED;
       ResetDataPointerInline();
-      ClearErrorInline();
       break;    
     case CMD_COLDSTART:
       DoAppleColdStart();
       break;
     case CMD_ENABLEROMDISK:
       EnableRomdisk();
-      ClearError();
       break;
     case CMD_DISABLEROMDISK:
       DisableRomdisk();
-      ClearError();
       break;
     case CMD_LOAD_CPANEL:
       DoLoadCPanel();
@@ -1692,62 +1631,50 @@ void __no_inline_not_in_flash_func(DoCommand)(const uint32_t command) {
     case CMD_FADD:
       fadd(parameterBuffer);
       ResetParamPointer();
-      ClearError();      
       break;
     case CMD_FMUL:
       fmul(parameterBuffer);
       ResetParamPointer();
-      ClearError();
       break; 
     case CMD_FDIV:
       fdiv(parameterBuffer);
       ResetParamPointer();
-      ClearError();
       break;
     case CMD_FSIN:
       fsin(parameterBuffer);
       ResetParamPointer();
-      ClearError();
       break;
     case CMD_FCOS:
       fcos(parameterBuffer);
       ResetParamPointer();
-      ClearError();
       break;   
     case CMD_FTAN:
       ftan(parameterBuffer);
       ResetParamPointer();
-      ClearError();
       break;    
     case CMD_FATN:
       fatn(parameterBuffer);
       ResetParamPointer();
-      ClearError();
       break;
     case CMD_FLOG:
       flog(parameterBuffer);
       ResetParamPointer();
-      ClearError();    
       break;
     case CMD_FEXP:
       fexp(parameterBuffer);
       ResetParamPointer();
-      ClearError();    
       break;
     case CMD_FSQR:
       fsqr(parameterBuffer);
       ResetParamPointer();
-      ClearError();    
       break;
     case CMD_FOUT:
       fout(parameterBuffer);
       ResetParamPointer();
-      ClearError();    
       break;      
     case CMD_FSUB:
       fsub(parameterBuffer);
       ResetParamPointer();
-      ClearError();      
       break;      
     case CMD_RESETSTOPWATCH_US:
       DoResetStopwatch_us();
@@ -1780,6 +1707,7 @@ void __no_inline_not_in_flash_func(DoCommand)(const uint32_t command) {
       DoTFTPSaveLastServer();
       break;
     default:
+      //Unknown Command
       SetError(MFERR_UNKNOWNCMD);
   }
   TurnOffActLed();
