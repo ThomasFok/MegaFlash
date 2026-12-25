@@ -69,6 +69,7 @@ transfermode_t dataBufferTransferMode;  //Linear or Interleaved mode
 //
 void BusLoopDataInit() { 
   static_assert(DATABUFFERSIZE>=512);
+  static_assert(PARAMBUFFERSIZE>=32);
 
   //Switch PIO program from Slinky to Native mode
   PioSwitchToNativeMode();
