@@ -1,3 +1,6 @@
+Version 1.0.5 23-Dec-2026 (FMVERSION = $06)
+- Boot Menu shows WIFI connection status
+
 Version 1.0.4 23-Nov-2026 (FMVERSION = $05)
 - Fix: Proper centering of Apple IIc + title screen
 - New Build Flag: NOIOACCESS for testing on emulators
