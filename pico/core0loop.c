@@ -112,7 +112,7 @@ static void DispatchEvent(const struct event_t* event) {
       ExecuteTFTP(event->data /*taskid*/);
       return;
     case EVENT_RUN_U2_ENSUREWIFI:
-      U2_EnsureWifi_Blocking(event->data);  //Block Events, but not async context worker
+      U2_EnsureWifi_Async(event->data);
       return;
     default:
       break;

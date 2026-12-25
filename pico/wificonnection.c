@@ -253,7 +253,7 @@ enum WifiConnectionError WIFI_GetError(){
  *  2) Provide a callback function async_callback. When the async connection finishes, the
  *  callback function is invoked with the error code.
  */
-bool WIFI_Connect_Async(async_callback_t async_callback,uint32_t callback_userdata){
+bool WIFI_Connect_Async(async_callback_t async_callback,const uint32_t callback_userdata){
   //Async Connect already Running?
   if (asyncConnectRunning) {
     INFO_PRINTF("WIFI_Connect_Async(): Async Connect already running. Don't start another connection.\n");

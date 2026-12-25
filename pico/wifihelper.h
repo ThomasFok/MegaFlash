@@ -8,7 +8,7 @@ extern "C" {
 
 void U2_EnsureWifi_CmdCore_Blocking();
 void U2_EnsureWifi_Blocking(const uint32_t event_data);
-
+void U2_EnsureWifi_Async(const uint32_t event_data);
 
 
 #ifdef __cplusplus
