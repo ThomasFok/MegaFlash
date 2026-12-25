@@ -1,3 +1,18 @@
+Version 1.3.1 24-Dec-2026
+Pico Firmware
+- Fix: TFTP Transfer failed with a dns lookup error
+
+Pico 1.3.0 and Apple 1.0.5 Firmware 23-Dec-2026
+Pico Firmware V1.3.0
+- Uthernet II emulation. Thanks to @eositis
+- WIFI is always on.
+- Size of RAM Disk is reduced from 400kB to 320kB
+- Network tools like IP65, Contiki are included in ROM Disk.
+- Control Panel shows WIFI connection status
+
+Apple Firmware V1.0.5
+- Boot Menu shows WIFI connection status
+
 Version 1.2.0 23-Nov-2026
 Pico Firmware
 - Compiled with Pico SDK V2.3.1
