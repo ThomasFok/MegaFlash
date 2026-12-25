@@ -106,11 +106,17 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
   pico_cyw43_arch_lwip_poll
 )
 
-#Set to 1 to overclock RP2350 CPU
+if(NOT COGS)
+#Set to 1 to overclock RP2350 CPU on regular build
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE OC_RP2350=1)
+endif()
 
 #Allow setting CYW43 PIO clock divisor
 target_compile_definitions(cyw43_driver_picow INTERFACE CYW43_PIO_CLOCK_DIV_DYNAMIC=1)
+
+#
+# Uhternet II
+#
 
 # Uthernet-II: The bus core's switch must not become a jump table in flash.
 set_source_files_properties(uthernet2.c PROPERTIES COMPILE_OPTIONS "-fno-jump-tables")
@@ -146,6 +152,19 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     U2_MACRAW_TRACE=1
   )
 endif()
+
+#
+# CoGS
+#
+if(COGS)
+set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME cogs-megaflash)
+target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
+	COGS=1
+)
+endif()
+
+
+
 
 #enable stdio 
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE PICO_STDIO_USB_CONNECT_WAIT_TIMEOUT_MS=3000)
