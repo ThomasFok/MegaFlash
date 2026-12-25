@@ -58,6 +58,7 @@ const uint MISO_PIN = 4;  //rx
 #define SPI_SPEED_FINAL   75000000
 
 //Constants
+#define PAGESIZE 256
 #define SECTORSIZE 4096
 #define PAGEPERSECTOR 16
 #define BLOCKSPERUNIT_P8     0xffff  //Number of blocks per drive for ProDOS 8

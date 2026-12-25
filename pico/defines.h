@@ -66,7 +66,6 @@
 
 //ProDOS Block Size
 #define BLOCKSIZE        512
-#define PAGESIZE         256
 
 //////////////////////////////////////////////////////////////////
 
