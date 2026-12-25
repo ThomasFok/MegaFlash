@@ -1553,9 +1553,11 @@ void DoCommand(const uint32_t command) {
     case CMD_GETINFOSTR:
       DoGetInfoString();
       break;
+    #ifndef COGS
     case CMD_GETWIFISTATUS:
       DoGetWifiStatus();
       break;
+    #endif
     case CMD_GETDEVINFO:
       DoGetDeviceInfo();
       break;
@@ -1693,7 +1695,8 @@ void DoCommand(const uint32_t command) {
       break;
     case CMD_GETSTOPWATCH_S:
       DoGetStopwatch_s();
-      break;            
+      break;   
+    #ifndef COGS
     case CMD_TFTPRUN:
       DoTFTPRun();
       break;
@@ -1706,6 +1709,7 @@ void DoCommand(const uint32_t command) {
     case CMD_TFTPSAVELASTSERVER:
       DoTFTPSaveLastServer();
       break;
+    #endif
     default:
       //Unknown Command
       SetError(MFERR_UNKNOWNCMD);
