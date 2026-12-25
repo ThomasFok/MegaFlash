@@ -1551,9 +1551,11 @@ void DoCommand(const uint32_t command) {
     case CMD_LOAD_CPANEL:
       DoLoadCPanel();
       break;
+    #ifndef COGS
     case CMD_TESTWIFI:
       DoTestWifi();
-      break;      
+      break;    
+    #endif
     case CMD_GETINFOSTR:
       DoGetInfoString();
       break;
