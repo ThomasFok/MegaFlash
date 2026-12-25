@@ -141,19 +141,23 @@ static void Reconfig() {
 // Inform another core NTPClientEnabled flag may be changed.
 //
 static void InformCore0NtpClientEnabledChanged() {
+#ifndef COGS  //Regular Build Only
   struct event_t event;
   event.type = EVENT_NTPENABLED_CHANGED;
   event.data = (uint32_t)GetNTPClientEnabled();   //!=0 Enabled, =0 Disabled
 
   event_queue_push_timeout_us(&event, 10);
+#endif
 }
 
 /////////////////////////////////////////////////////////////////
 // Inform another core WIFI Setting may be changed.
 //
 static void InformCore0WifiSettingChanged() {
+#ifndef COGS //Regular Build Only
   struct event_t event={.type=EVENT_WIFISETTING_CHANGED, .data=0};
   event_queue_push_timeout_us(&event, 10);
+#endif
 }
 
 

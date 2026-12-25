@@ -30,11 +30,19 @@ struct event_t {
 	uint32_t data;
 };
 
+#ifndef COGS
+//Regular Build
 void InitEventQueue();
 bool event_queue_push_timeout_us(const struct event_t *src,const uint64_t timeout_us);
 void event_queue_pop_blocking(struct event_t* dest);
 bool event_queue_pop_timeout_us(const uint64_t timeout_us, struct event_t *dest);
-	
+#else
+//CoGS Build - No Op functions
+inline void InitEventQueue() {}
+inline bool event_queue_push_timeout_us(const struct event_t *src,const uint64_t timeout_us) {return false;}
+inline void event_queue_pop_blocking(struct event_t* dest) {}
+inline bool event_queue_pop_timeout_us(const uint64_t timeout_us, struct event_t *dest) {return false;} 
+#endif
 
 
 #ifdef __cplusplus
