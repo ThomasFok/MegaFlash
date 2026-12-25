@@ -56,6 +56,7 @@ typedef struct {
   absolute_time_t timeout_at;
   int last_link_status;
   async_callback_t async_callback_fn;
+  uint32_t async_callback_userdata;
 } WC_T;
 WC_T state;
 
@@ -239,6 +240,7 @@ enum WifiConnectionError WIFI_GetError(){
  *  \brief Start an async WIFI connection
  *  
  *  \param [in] async_callback Function pointer to callback function.
+ *  \param [in] callback_userdata Additional data passed to callback function.
  *  \return true if an aync connection has been started
  *  
  *  \details There are two scenarios. The first one is that error occurs within
@@ -251,7 +253,7 @@ enum WifiConnectionError WIFI_GetError(){
  *  2) Provide a callback function async_callback. When the async connection finishes, the
  *  callback function is invoked with the error code.
  */
-bool WIFI_Connect_Async(async_callback_t async_callback){
+bool WIFI_Connect_Async(async_callback_t async_callback,uint32_t callback_userdata){
   //Async Connect already Running?
   if (asyncConnectRunning) {
     INFO_PRINTF("WIFI_Connect_Async(): Async Connect already running. Don't start another connection.\n");
@@ -308,6 +310,7 @@ bool WIFI_Connect_Async(async_callback_t async_callback){
     state.timeout_at = make_timeout_time_ms(CONNECTION_TIMEOUT_MS);
     state.last_link_status = INVALID_LINK_STATUS;
     state.async_callback_fn = async_callback;
+    state.async_callback_userdata = callback_userdata;
     connection_monitor_worker.user_data = &state;
     async_context_set_work_pending(cyw43_arch_async_context(), &connection_monitor_worker);
     TRACE_PRINTF("WIFI_Connect_Async(): connecting\n");
@@ -336,7 +339,7 @@ enum WifiConnectionError WIFI_Connect_Blocking(){
   
   //No need to call WIFI_Connect_Async() if it is already running
   if (!WIFI_IsConnectAsyncActive()) {
-    WIFI_Connect_Async(NULL  /*callback func*/);
+    WIFI_Connect_Async(NULL  /*callback func*/,0 /*user data*/);
   }
   
   //wait until Connect Async finishes
@@ -465,10 +468,9 @@ exit:
   if (completed) {
     assert(wifiConnectionError!=WIFI_ERR_CONNECTING);
     assert(wifiStatus==WIFI_DISCONNECTED || wifiStatus==WIFI_CONNECTED);
-    asyncConnectRunning = false;
-    
     //Invoke the callback function with the error code
-    if (state->async_callback_fn) state->async_callback_fn(wifiConnectionError);
+    if (state->async_callback_fn) state->async_callback_fn(wifiConnectionError, state->async_callback_userdata);
+    asyncConnectRunning = false;
   } else {
     //Scheudle next run of this worker
     async_context_set_work_pending(cyw43_arch_async_context(), &connection_monitor_worker);
@@ -626,7 +628,7 @@ void WifiReconnectServiceEventHandler(const uint32_t event_type, const uint32_t 
       DEBUG_PRINTF("Earliest next Wifi Conntection Attempt is in %dms\n",delay_ms);
       break;
     case EVENT_SSID_FOUND:
-      if (time_reached(nextWifiConnectionAttemptAt)) WIFI_Connect_Async(NULL /*callback func*/);
+      if (time_reached(nextWifiConnectionAttemptAt)) WIFI_Connect_Async(NULL /*callback func*/, 0 /*user data*/);
       break;
     case EVENT_WIFISETTING_CHANGED:
       //Disconnect from current SSID
@@ -634,7 +636,7 @@ void WifiReconnectServiceEventHandler(const uint32_t event_type, const uint32_t 
       WIFI_Disconnect();
       failureCount = 0;
       nextWifiConnectionAttemptAt = 0;
-      if (IsSSIDConfigured()) WIFI_Connect_Async(NULL /*callback func*/);
+      if (IsSSIDConfigured()) WIFI_Connect_Async(NULL /*callback func*/, 0 /*user data*/);
       break;
   }
 }
