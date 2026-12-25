@@ -9,6 +9,7 @@
 
 /cpanel/relbuild
 /cpanel/testbuild
+/cpanel/cogsbuild
 
 /pico/pico_debug
 /pico/pico_release
