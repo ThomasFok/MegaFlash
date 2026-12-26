@@ -20,9 +20,9 @@
 ; For boot code
 ;
 ; SLOTROM_4B: $C44B-$C44D
-; For mouse firmware compatibility patch
+; For mouse firmware compatibility patch (jmp xsetmou)
 
-; SLOTROM_4E: $C40E-$C47F
+; SLOTROM_4E: $C44E-$C47F
 ; For megaflash.s and bootmenu.save
 ;
 ; SLOTROM_90: $C490-$C4F7
