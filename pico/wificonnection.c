@@ -158,8 +158,8 @@ void InitWifiConnection(const uint32_t wifi_country) {
   onceOnly = true;
   #endif
   
-  //make sure WIFI_ERR_CONNECTED is just alias of WIFI_ERR_NONE.
-  assert(WIFI_ERR_NONE == WIFI_ERR_CONNECTED);
+  //make sure WIFI_ERR_CONNECTED is just an alias of WIFI_ERR_NONE.
+  static_assert(WIFI_ERR_NONE == WIFI_ERR_CONNECTED);
   
   async_context_poll_init_with_defaults(&async_ctx);
   AddStatusMonitorWorker(&async_ctx.core);
@@ -625,7 +625,7 @@ void WifiReconnectServiceEventHandler(const uint32_t event_type, const uint32_t 
       ++failureCount;
       const uint32_t delay_ms = GetDelayBetweenRetry_ms(failureCount);
       nextWifiConnectionAttemptAt = make_timeout_time_ms(delay_ms);
-      DEBUG_PRINTF("Earliest next Wifi Conntection Attempt is in %dms\n",delay_ms);
+      DEBUG_PRINTF("Earliest next Wifi Connection Attempt is in %dms\n",delay_ms);
       break;
     case EVENT_SSID_FOUND:
       if (time_reached(nextWifiConnectionAttemptAt)) WIFI_Connect_Async(NULL /*callback func*/, 0 /*user data*/);

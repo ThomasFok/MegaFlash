@@ -28,6 +28,7 @@
 //
 static void Core0LoopPico();
 static void Core0LoopPicoW();
+static void WifiConnectCallback(enum WifiConnectionError error,uint32_t userdata);
 static void DispatchEvent(const struct event_t* event);
 
 /**
@@ -57,6 +58,8 @@ static void Core0LoopPico() {
   }
 }
 
+
+
 /**
  *  \brief Core0Loop for Pico W Board
  *  
@@ -69,8 +72,10 @@ static void Core0LoopPicoW() {
 
   //Connect to WIFI if WIFI is configured
   if (IsSSIDConfigured()) {
-    const enum WifiConnectionError err = WIFI_Connect_Blocking();
-    if (err != WIFI_ERR_NONE) INFO_PRINTF("Core0LoopPicoW(): Failed to connect to WIFI. err = %d\n", err);
+    const bool async = WIFI_Connect_Async(&WifiConnectCallback, 0/*user data*/);
+    if (!async) {
+      INFO_PRINTF("Core0LoopPicoW(): Failed to connect to WIFI. err = %d\n", WIFI_GetError());
+    }
   } else {
     TRACE_PRINTF("SSID Not Configured. Not connecting to WIFI\n");
   }
@@ -94,6 +99,21 @@ static void Core0LoopPicoW() {
   /* unreachable */
   assert(0);
 }
+
+/**
+ *  \brief Callback function for WIFI_Connect_Async()
+ *  
+ *  \param [in] error Error code (enum WifiConnectionError)
+ *  \param [in] userdata Not used
+ *  
+ *  \details If error, show error message to UART in Debug build
+ */
+static void WifiConnectCallback(enum WifiConnectionError error,uint32_t userdata){
+  if (error != WIFI_ERR_CONNECTED) {
+    WARN_PRINTF("WifiConnectCallback(): Failed to connect to WIFI. err = %d\n", error);
+  } 
+}
+
 
 /**
  *  \brief Dispatch and handle events
