@@ -121,6 +121,9 @@ static void WifiConnectCallback(enum WifiConnectionError error,uint32_t userdata
  *  \param [in] event Pointer to event_t
  *  
  *  \details Handle the event. Don't return until the handlers finish.
+ *  
+ *  TestWifi() and ExecuteTFTP() do not return until the task finishes.
+ *  They block event queue processing but not async context worker.
  */
 static void DispatchEvent(const struct event_t* event) {
   //These events are related to one single handler
