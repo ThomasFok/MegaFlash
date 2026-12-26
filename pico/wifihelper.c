@@ -34,7 +34,6 @@
 //
 
 
-
 /**
  *  \brief Helper Function for Uthernet II code running on Command Core to connect
  *  to WIFI before opening socket.
@@ -62,14 +61,15 @@ void U2_EnsureWifi_CmdCore_Blocking() {
     return;
   }
   
-  //Try to connect to WIFI by calling WIFI_Connect_Blocking().
-  //However, WIFI_Connect_Blocking() uses cyw43_arch_poll() API call. cyw43_arch_poll()
+  //Try to connect to WIFI by calling WIFI_Connect_Async().
+  //However, WIFI_Connect_Async() uses cyw43_arch_poll() API call. cyw43_arch_poll()
   //is tied to the CPU core that called cyw43_arch_init(). 
   //i.e. It can only be called from Network Core.
   //
   //This function call must be made via event queue. It sends an event to
-  //Network Core. Then, U2_EnsureWifi_Blocking() is executed on Network Core.
+  //Network Core. Then, U2_EnsureWifi_Async() is executed on Network Core.
   //This function waits until Network core completes the operation.
+  //i.e. This function blocks Command Core but not Network Core.
   //
     
   //If a UDPTask is being executed, Network Core is busy and will not serve the new event
@@ -98,6 +98,7 @@ void U2_EnsureWifi_CmdCore_Blocking() {
   TRACE_PRINTF("U2_EnsureWifi_CmdCore_Blocking() completed.\n");
 }
 
+#if 0 /* Not Used*/
  /**
  *  \brief Event Implementation of WIFI_Connect_Blocking()
  *  
@@ -114,3 +115,49 @@ void U2_EnsureWifi_Blocking(const uint32_t event_data) {
 
   if (completed!=NULL) *completed = true;
 }
+#endif
+
+/**
+ *  \brief Callback function of WIFI_Connect_Async()
+ *  
+ *  \param [in] error Wifi Connection Error Code
+ *  \param [in] userdata Pointer to atomic_bool to signal the caller completion of WIFI connection
+ *  
+ *  \details U2_EnsureWifi_Async() starts WIFI connection asynchronously and signal the completion
+ *  of WIFI connection via this callback function.
+ */
+void U2_EnsureWifi_Async_Callback(enum WifiConnectionError error,uint32_t userdata){
+  TRACE_PRINTF("U2_EnsureWifi_Async_Callback() invoked error=%d userdata=%d\n",error,userdata);
+  atomic_bool* completed = (atomic_bool*)(userdata);
+  if (completed!=NULL) *completed = true;
+}
+
+ /**
+ *  \brief Event Implementation of WIFI_Connect_Async()
+ *  
+ *  \param [in] event_data Payload of event
+ *  
+ *  \details Call WIFI_Connect_Async() to connect to WIFI. If error occurs and
+ *  the async connection is not started. This function signals another core the operation 
+ *  has compeleted by setting *completed to true.
+ *  If the async connection is started, the callback function is responsible to
+ *  signal another core.
+ *  
+ *  Read the note in U2_EnsureWifi_CmdCore_Blocking() for more information
+ */
+void U2_EnsureWifi_Async(const uint32_t event_data) {
+  assert(get_core_num() == NETWORK_CORE);
+  atomic_bool* completed = (atomic_bool*)(event_data);
+  
+  const bool async = WIFI_Connect_Async(&U2_EnsureWifi_Async_Callback,event_data);
+  if (!async) {
+    //no async connection started. The operation has completed.
+    if (completed!=NULL) *completed = true;   
+  } else {
+    //Otherwise, the callback function is responsible to signal the end of connection.
+    TRACE_PRINTF("U2_EnsureWifi_Async() async connection started\n");
+  }
+}
+
+
+

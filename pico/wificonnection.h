@@ -32,10 +32,13 @@ enum WifiConnectionRetry {
   WIFICONN_RETRY
 };
 
+//Callback Function of WIFI_Connect_Async()
+typedef void (*async_callback_t)(enum WifiConnectionError error,uint32_t userdata);
+
 void InitWifiConnection(const uint32_t wifi_country);
 enum WifiConnectionStatus WIFI_GetStatus();
 enum WifiConnectionError WIFI_GetError();
-bool WIFI_Connect_Async(); 
+bool WIFI_Connect_Async(async_callback_t async_callback,const uint32_t async_callback_userdata); 
 bool WIFI_IsConnectAsyncActive();
 enum WifiConnectionError WIFI_Connect_Blocking();
 void WIFI_Disconnect();
@@ -44,9 +47,6 @@ bool IsWifiConnected();
 void RequestAbortOngoingWifiConnection();
 
 void WifiReconnectServiceEventHandler(const uint32_t event_type, const uint32_t event_data);
-
-
-
 
 
 #ifdef __cplusplus
