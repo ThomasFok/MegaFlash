@@ -11,7 +11,7 @@ CL65=cl65
 
 
 #### Common Source Files ####
-SRCCOMMON = slotrom.s smartport.s dispatch.s
+SRCCOMMON = slotrom.s smartport.s dispatch.s serialcapture.s
 BOOTMENUFILE=bootmenu.s
 FPUFILE=fpu.s
 PATCHFILE=patches.s

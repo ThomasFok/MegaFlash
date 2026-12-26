@@ -120,3 +120,8 @@
         .segment "B0_ED36"              ;FOUT
         .incbin "b0_ed36.bin"
         
+        ;
+        ;Serial Port
+        ;
+        .segment "B1_C24F"              ;SEROUT3 hook
+        .incbin "b1_c24f.bin"

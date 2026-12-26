@@ -106,6 +106,9 @@ CMD_TFTPSAVELASTSERVER  =       $53
 
 ; $60-$7F: Reserved for CoGS
 
+; Experimental: Serial Port Capture
+CMD_SERIAL_CAPTURE      =       $80
+
 
 WE_KEY                  =       $71     ;Write Enable Key
 SIGNATURE1              =       $88     ;MegaFlash Device Signature Byte #1

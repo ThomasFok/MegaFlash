@@ -80,6 +80,9 @@
 
 /* 0x60-0x7f: Reserved for CoGS */
 
+/* Experimental: Serial Port Capture */
+#define CMD_SERIAL_CAPTURE      0x80
+
 //MegaFlash Error Code
 #define MFERR_NONE         0x00  /* No Error*/
 #define MFERR_NOFLASH      0x01  /* Supported Flash Chip is not found  */
@@ -93,6 +96,7 @@
 #define MFERR_USERCONFIG   0x09  /* Error in accessing User Configuration */
 #define MFERR_INVALIDARG   0x0A  /* Invalid Argument   */
 #define MFERR_TIMEOUT      0x0B  /* Timeout Error.  */
+#define MFERR_SENDSSEROUT  0x0C  /* Experimental: Ask Apple to send character to serial port */
 
 //Write Enable Key
 #define WRITEENABLEKEY  0x71
