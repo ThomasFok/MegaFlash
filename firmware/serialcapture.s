@@ -46,22 +46,22 @@ serout4         = $c255
                 jsr serout3hook         ;redirect to serout3hook
  
 ;---------------------------------------------------- 
-; IIc/IIc+ calls serout3 to send character to serial port. This function hooks
+; IIc/IIc+ calls serout3 to send a character to serial port. This function hooks
 ; to serout3 to capture the character and send it to MegaFlash.
 ; All registers remain unchanged.
 ;
 ; A = char code, X=$Cn (slot 1 or slot 2)
 ;
-; 1) This function check if MegaFlash exists. If not, jmp to the original
+; 1) This function checks if MegaFlash exists. If not, jmp to the original
 ; implementation at $C255 (serout4).
 ; 2) If MegaFlash exists, send the char code and slot ($Cn) to MegaFlash
 ; with CMD_SERIAL_CAPTURE command
-; 3) If MegaFlash is running older version of firmware, it does not know
+; 3) If MegaFlash is running older version of firmware, it does not know the
 ; CMD_SERIAL_CAPTURE command and returns error. In this case, this routine
 ; jumps to serout4 to send the character to serial port as if nothing has happended.
 ; 4) If MegaFlash supports the new command, the protocol is that MegaFlash
-; decide whether Apple sends the character out. MegaFlash returns error MFERR_SENDSSEROUT
-; to tell Apple to send the character out. MegaFlash return no error if
+; decides whether Apple sends the character out. MegaFlash returns error MFERR_SENDSSEROUT
+; to tell Apple to send the character out. MegaFlash returns no error if
 ; it does not want Apple to send the character.
 ; 
                 .segment HOMESEGMENT
@@ -71,7 +71,7 @@ serout3hook:
                 pha                     ;save A
                 jsr chkmegaflash        ;destroy A. ;c=0 if exist, =1 if not exist
                 pla                     ;restore A. C and V flags not affected
-                bcs mf_notexist
+                bcs mf_notexist         ;Carry Set if not exist
                 
                 ;Push A and X to parameter buffer
                 stz cmdreg              ;Reset Buffer Pointers
@@ -84,7 +84,7 @@ serout3hook:
                 lda #CMD_SERIAL_CAPTURE ;destroy A
                 jsr execute             ;
                 pla                     ;restore A. C and V flags not affected                
-                bvs sendchar            ;Error means MegaFlash tells us to send the character to serial port
+                bvs sendchar            ;V Flag set if error. Error means MegaFlash tells us to send the character to serial port
 
                 ;don't send char to serial port
                 rts
