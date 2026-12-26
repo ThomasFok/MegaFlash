@@ -96,7 +96,7 @@
 #define MFERR_USERCONFIG   0x09  /* Error in accessing User Configuration */
 #define MFERR_INVALIDARG   0x0A  /* Invalid Argument   */
 #define MFERR_TIMEOUT      0x0B  /* Timeout Error.  */
-#define MFERR_SENDSSEROUT  0x0C  /* Experimental: Ask Apple to send character to serial port */
+#define MFERR_ERRORASFLAG  0x0C  /* Experimental: Some commands use error bit to signal Apple */
 
 //Write Enable Key
 #define WRITEENABLEKEY  0x71

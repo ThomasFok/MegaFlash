@@ -60,7 +60,7 @@ serout4         = $c255
 ; CMD_SERIAL_CAPTURE command and returns error. In this case, this routine
 ; jumps to serout4 to send the character to serial port as if nothing has happended.
 ; 4) If MegaFlash supports the new command, the protocol is that MegaFlash
-; decides whether Apple sends the character out. MegaFlash returns error MFERR_SENDSSEROUT
+; decides whether Apple sends the character out. MegaFlash returns error MFERR_ERRORASFLAG
 ; to tell Apple to send the character out. MegaFlash returns no error if
 ; it does not want Apple to send the character.
 ; 
