@@ -17,7 +17,7 @@
 ; So, the slot rom is divided into several segements
 ;
 ; SLOTROM_00: $C400-$C44A
-; For boot code and mouse firmware compatibility patch
+; For boot code
 ;
 ; SLOTROM_4B: $C44B-$C44D
 ; For mouse firmware compatibility patch
@@ -32,7 +32,7 @@
 ; For ProDOS/Smarport Data Table
 ;
 ; Segment SLOTROM is not currently used.
-; The linker should put it right after SLOTROM_00
+; The linker should put it at the empty space after SLOTROM_00
 ;
 
 
