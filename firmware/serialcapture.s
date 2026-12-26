@@ -2,9 +2,7 @@
 ; Apple IIc MegaFlash Firmware
 ; Module: Serial Port Capture
 
-                ;Only 2 bytes left in ROM1
-                ;Move to ROM4 if ROM1 runs out of space
-                .define HOMESEGMENT "ROM1"
+                .define HOMESEGMENT "ROM5"
 
                 .setcpu "65c02"
                 .segment HOMESEGMENT

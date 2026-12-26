@@ -45,6 +45,9 @@
         .segment "B1_D6CE"
         .incbin "b1_d6ce.bin"
         
+        .segment "B1_D3B4"
+        .incbin "b1_d3b4.bin"
+        
         .segment "B1_FD00"              ;IIc+ Accelerator Code
         .incbin "b1_fd00.bin"
 				
