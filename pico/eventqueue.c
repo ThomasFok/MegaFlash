@@ -22,6 +22,7 @@
 //
 /////////////////////////////////////////////////////////////////////
 
+#ifndef COGS  //Regular Build Only
 
 #define QUEUESIZE	8
 
@@ -148,3 +149,5 @@ bool event_queue_pop_timeout_us(const uint64_t timeout_us, struct event_t *dest)
   ipc_queue_pop(dest);
   return true;
 }
+
+#endif  /* #ifndef COGS */

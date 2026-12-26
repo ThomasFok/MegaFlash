@@ -36,11 +36,13 @@ static inline void InitActLed() {
 
 void gpio_intr_callback(uint gpio, uint32_t events){
   if (gpio==nRESET_PIN) {
+    #ifndef COGS
     //Abort TFTP network task if Apple is reset
     //during TFTP transfer
     if (IsUDPTaskRunning() && !IsNTPTaskRunning()) {
       UDPTask_RequestAbortIfRunning(); 
     }
+    #endif
     
     U2_Net_RequestReset();
     //A reset of the Apple closes every Uthernet II socket (see

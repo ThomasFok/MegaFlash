@@ -36,7 +36,6 @@ add_executable(${CMAKE_PROJECT_NAME}
     formatter.c
     rtc.c
     misc.c
-    cpanel.s
     userconfig.c
     encryption.c
     terminal.c
@@ -61,11 +60,26 @@ add_executable(${CMAKE_PROJECT_NAME}
     u2/u2_busaudit.c
 )
 
-#Use romdisk_debug.po as ROM Disk for Debug build
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    target_sources(${CMAKE_PROJECT_NAME} PRIVATE romdisk_debug.s)
+#
+# Embedded ROM Disk Image and Control Panel Executable Binary
+#
+if(NOT COGS)
+	#
+	#Regular Build
+	#
+	#Use romdisk_debug.po as ROM Disk for Debug build
+	if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+		target_sources(${CMAKE_PROJECT_NAME} PRIVATE romdisk_debug.s)
+	else()
+		target_sources(${CMAKE_PROJECT_NAME} PRIVATE romdisk.s)
+	endif()
+	target_sources(${CMAKE_PROJECT_NAME} PRIVATE cpanel.s)
 else()
-    target_sources(${CMAKE_PROJECT_NAME} PRIVATE romdisk.s)
+	#
+	#CoGS Build
+	#
+	target_sources(${CMAKE_PROJECT_NAME} PRIVATE romdisk_cogs.s)	
+	target_sources(${CMAKE_PROJECT_NAME} PRIVATE cpanel_cogs.s)
 endif()
 
 #standard C lib printf for FPU fout() function
@@ -74,7 +88,9 @@ pico_set_printf_implementation(${CMAKE_PROJECT_NAME} compiler)
 #extra file dependencies
 set_source_files_properties(romdisk.s OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/romdisk.po)
 set_source_files_properties(romdisk_debug.s OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/romdisk_debug.po)
+set_source_files_properties(romdisk_cogs.s OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/romdisk_cogs.po)
 set_source_files_properties(cpanel.s  OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../cpanel/cpanel.bin)
+set_source_files_properties(cpanel_cogs.s  OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../cpanel/cpanel_cogs.bin)
 
 #to generate .uf2 file
 pico_add_extra_outputs(${CMAKE_PROJECT_NAME})
@@ -106,11 +122,17 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
   pico_cyw43_arch_lwip_poll
 )
 
-#Set to 1 to overclock RP2350 CPU
-target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE OC_RP2350=1)
+if(NOT COGS)
+	#Set to 1 to overclock RP2350 CPU on regular build
+	target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE OC_RP2350=1)
+endif()
 
 #Allow setting CYW43 PIO clock divisor
 target_compile_definitions(cyw43_driver_picow INTERFACE CYW43_PIO_CLOCK_DIV_DYNAMIC=1)
+
+#
+# Uhternet II
+#
 
 # Uthernet-II: The bus core's switch must not become a jump table in flash.
 set_source_files_properties(uthernet2.c PROPERTIES COMPILE_OPTIONS "-fno-jump-tables")
@@ -146,6 +168,24 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     U2_MACRAW_TRACE=1
   )
 endif()
+
+#
+# CoGS Build Extra Settings
+#
+if(COGS)
+	set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME cogs-megaflash)
+
+	target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
+		COGS=1
+	)
+
+	#Additional Source Files
+	target_sources(${CMAKE_PROJECT_NAME} PRIVATE 
+
+	)
+endif()
+
+
 
 #enable stdio 
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE PICO_STDIO_USB_CONNECT_WAIT_TIMEOUT_MS=3000)

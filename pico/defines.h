@@ -58,11 +58,14 @@
 
 //Buffer Size
 #define PARAMBUFFERSIZE  32 //Note: Smartport DIB requires 25 bytes
-#define PARAMBUFFERINDEXMASK 0b11111
+#ifdef COGS
+#define DATABUFFERSIZE   (2048+3)
+#else
 #define DATABUFFERSIZE   512
-#define DATABUFFERINDEXMASK  0b111111111
+#endif
+
+//ProDOS Block Size
 #define BLOCKSIZE        512
-#define PAGESIZE         256
 
 //////////////////////////////////////////////////////////////////
 

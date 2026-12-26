@@ -68,6 +68,9 @@ transfermode_t dataBufferTransferMode;  //Linear or Interleaved mode
 // Initialize Bus Loop data
 //
 void BusLoopDataInit() { 
+  static_assert(DATABUFFERSIZE>=512);
+  static_assert(PARAMBUFFERSIZE>=32);
+
   //Switch PIO program from Slinky to Native mode
   PioSwitchToNativeMode();
 
@@ -125,13 +128,13 @@ void __no_inline_not_in_flash_func(BusLoop)() {
             continue; //No need to update MegaFlsh Registers
           case DATAREG:
             //advance dataBufferIndex
-            if (dataBufferTransferMode==MODE_LINEAR) dataBufferIndex = (dataBufferIndex + 1) & DATABUFFERINDEXMASK; //loop around if end of buffer is reached
+            if (dataBufferTransferMode==MODE_LINEAR) dataBufferIndex = (dataBufferIndex==DATABUFFERSIZE-1)?0:dataBufferIndex+1; //loop around if end of buffer is reached
             else dataBufferIndex = (dataBufferIndex&0x100)?(dataBufferIndex+1)&0xff:dataBufferIndex|0x100;
             
             registers.r[DATAREG] = dataBuffer[dataBufferIndex];
             break;
           case PARAMREG:
-            parameterBufferIndex = (parameterBufferIndex + 1) & PARAMBUFFERINDEXMASK; //loop around if end of buffer is reached
+            parameterBufferIndex = (parameterBufferIndex==PARAMBUFFERSIZE-1)?0:parameterBufferIndex+1; //loop around if end of buffer is reached
             registers.r[PARAMREG] = parameterBuffer[parameterBufferIndex];
             break;        
           case IDREG: 
@@ -158,14 +161,14 @@ void __no_inline_not_in_flash_func(BusLoop)() {
             dataBuffer[dataBufferIndex] = a2data;
             
             //advance dataBufferIndex
-            if (dataBufferTransferMode==MODE_LINEAR) dataBufferIndex = (dataBufferIndex + 1) & DATABUFFERINDEXMASK; //loop around if end of buffer is reached
+            if (dataBufferTransferMode==MODE_LINEAR) dataBufferIndex = (dataBufferIndex==DATABUFFERSIZE-1)?0:dataBufferIndex+1; //loop around if end of buffer is reached
             else dataBufferIndex = (dataBufferIndex&0x100)?(dataBufferIndex+1)&0xff:dataBufferIndex|0x100;
             
             registers.r[DATAREG] = dataBuffer[dataBufferIndex];
             break;
           case PARAMREG:
             parameterBuffer[parameterBufferIndex] = a2data;
-            parameterBufferIndex = (parameterBufferIndex + 1) & PARAMBUFFERINDEXMASK;
+            parameterBufferIndex = (parameterBufferIndex==PARAMBUFFERSIZE-1)?0:parameterBufferIndex+1; //loop around if end of buffer is reached
             registers.r[PARAMREG] = parameterBuffer[parameterBufferIndex];
             break;      
           case IDREG:

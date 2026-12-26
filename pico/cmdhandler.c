@@ -141,19 +141,23 @@ static void Reconfig() {
 // Inform another core NTPClientEnabled flag may be changed.
 //
 static void InformCore0NtpClientEnabledChanged() {
+#ifndef COGS  //Regular Build Only
   struct event_t event;
   event.type = EVENT_NTPENABLED_CHANGED;
   event.data = (uint32_t)GetNTPClientEnabled();   //!=0 Enabled, =0 Disabled
 
   event_queue_push_timeout_us(&event, 10);
+#endif
 }
 
 /////////////////////////////////////////////////////////////////
 // Inform another core WIFI Setting may be changed.
 //
 static void InformCore0WifiSettingChanged() {
+#ifndef COGS //Regular Build Only
   struct event_t event={.type=EVENT_WIFISETTING_CHANGED, .data=0};
   event_queue_push_timeout_us(&event, 10);
+#endif
 }
 
 
@@ -1547,15 +1551,19 @@ void DoCommand(const uint32_t command) {
     case CMD_LOAD_CPANEL:
       DoLoadCPanel();
       break;
+    #ifndef COGS
     case CMD_TESTWIFI:
       DoTestWifi();
-      break;      
+      break;    
+    #endif
     case CMD_GETINFOSTR:
       DoGetInfoString();
       break;
+    #ifndef COGS
     case CMD_GETWIFISTATUS:
       DoGetWifiStatus();
       break;
+    #endif
     case CMD_GETDEVINFO:
       DoGetDeviceInfo();
       break;
@@ -1693,7 +1701,8 @@ void DoCommand(const uint32_t command) {
       break;
     case CMD_GETSTOPWATCH_S:
       DoGetStopwatch_s();
-      break;            
+      break;   
+    #ifndef COGS
     case CMD_TFTPRUN:
       DoTFTPRun();
       break;
@@ -1706,6 +1715,7 @@ void DoCommand(const uint32_t command) {
     case CMD_TFTPSAVELASTSERVER:
       DoTFTPSaveLastServer();
       break;
+    #endif
     default:
       //Unknown Command
       SetError(MFERR_UNKNOWNCMD);
