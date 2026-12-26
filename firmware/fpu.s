@@ -354,7 +354,8 @@ fout_result:    ;
                 jsr fadd
                 nop            ;filler byte
                 
-                .segment "SLOTROM"
+                ;Note: There is not enough room in segment SLOTROM_90 to store fadd.
+                .segment "SLOTROM_4E"
 fadd:           ldy #CMD_FADD
                 jsr fpu_exec
                 ldx $ac         ;execute the original code
@@ -370,7 +371,7 @@ fadd:           ldy #CMD_FADD
                 ;E987: JSR $EAE0
                 jsr fmul
                 
-                .segment "SLOTROM"
+                .segment "SLOTROM_90"
 fmul:           ldy #CMD_FMUL
                 jsr fpu_exec
                 jmp $ea0e       ;execute the original code, jmp = jsr + rts
@@ -384,7 +385,7 @@ fmul:           ldy #CMD_FMUL
                 ;EA6B: JSR $EB72
                 jsr fdiv
       
-                .segment "SLOTROM"
+                .segment "SLOTROM_90"
 fdiv:           ldy #CMD_FDIV
                 jsr fpu_exec
                 jmp $eb72       ;execute the original code, jmp = jsr + rts
@@ -400,7 +401,7 @@ fdiv:           ldy #CMD_FDIV
                 ;EFF1: JSR $EB63
                 jsr fsin
       
-                .segment "SLOTROM"
+                .segment "SLOTROM_90"
 fsin:           ldy #CMD_FSIN
                 jsr fpu_exec
                 jmp $eb63       ;execute the original code, jmp = jsr+rts
@@ -421,7 +422,7 @@ fsin:           ldy #CMD_FSIN
                 jsr fcos
                 nop             ;filler byte
       
-                .segment "SLOTROM"
+                .segment "SLOTROM_90"
 fcos:           ldy #CMD_FCOS
                 jsr fpu_exec
                 lda #$66        ;execute the original code
@@ -436,7 +437,7 @@ fcos:           ldy #CMD_FCOS
                 ;F03A: JSR $EB21
                 jsr ftan
 
-                .segment "SLOTROM"
+                .segment "SLOTROM_90"
 ftan:           ldy #CMD_FTAN
                 jsr fpu_exec
                 jmp $eb21       ;execute the original code, jmp = jsr+rts
@@ -453,7 +454,7 @@ ftan:           ldy #CMD_FTAN
                 ;F0A1: BPL $F0A6
                 jsr fatn
                 
-                .segment "SLOTROM"
+                .segment "SLOTROM_90"
                 ;There is a PHA instruction in the original code.
                 ;We can't use RTS to return to the original code.
                 ;The solution is to pop the return address from stack
@@ -476,7 +477,7 @@ fatn:           ldy #CMD_FATN
                 jsr fexp
                 nop             ;filler byte
                 
-                .segment "SLOTROM"
+                .segment "SLOTROM_90"
 fexp:           ldy #CMD_FEXP
                 jsr fpu_exec
                 lda #$db        ;execute the original code, jmp = jsr+rts
@@ -497,7 +498,7 @@ fexp:           ldy #CMD_FEXP
                 jsr flog
                 nop             ;filler byte
 
-                .segment "SLOTROM"
+                .segment "SLOTROM_90"
 flog:           ldy #CMD_FLOG
                 jsr fpu_exec
                 lda $9d         ;execute the original code
@@ -514,7 +515,7 @@ flog:           ldy #CMD_FLOG
                 ;EE8D: JSR $EB63
                 jsr fsqr
                 
-                .segment "SLOTROM"
+                .segment "SLOTROM_90"
 fsqr:           ldy #CMD_FSQR
                 jsr fpu_exec
                 jmp $eb63       ;execute the original code, jmp = jsr+rts
@@ -536,7 +537,7 @@ fsqr:           ldy #CMD_FSQR
                 ;ED38: DEY
                 jsr fout
 
-                .segment "SLOTROM"
+                .segment "SLOTROM_90"
 fout:           ;Use Original Implementation if fac=0. It's much faster.
                 lda fac
                 beq foutorg

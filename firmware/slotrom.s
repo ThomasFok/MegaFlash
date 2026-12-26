@@ -2,6 +2,39 @@
 ; Apple IIc MegaFlash Firmware
 ; Module: Slot Rom and Bootcode
 ;
+; Slot ROM $C400-$C4FF Address Map
+; Requirement:
+; 1) Boot Code must start at $C400
+;
+; 2) For Mouse Firmware Compatiblity. 
+;   $C412 must be $4B
+;   $C44B: jmp xsetmou ($4C 1C C7)
+;
+; 3) Data Table of ProDOS/Smartport at $C4F8
+;
+; 4) $C480-$C48F is reserved for Mocking Board I/O
+;
+; So, the slot rom is divided into several segements
+;
+; SLOTROM_00: $C400-$C44A
+; For boot code and mouse firmware compatibility patch
+;
+; SLOTROM_4B: $C44B-$C44D
+; For mouse firmware compatibility patch
+
+; SLOTROM_4E: $C40E-$C47F
+; For megaflash.s and bootmenu.save
+;
+; SLOTROM_90: $C490-$C4F7
+; For fpu.s
+;
+; SLOTROM_F8: $C4F8-$C4FF
+; For ProDOS/Smarport Data Table
+;
+; Segment SLOTROM is not currently used.
+; The linker should put it right after SLOTROM_00
+;
+
 
                 ;All codes default to this segment
                 .define HOMESEGMENT "ROM3"
@@ -88,9 +121,9 @@ boot:           lda #MODE_COPYBC        ;Copy bootcode to RAM
                 .byte SIGNATURE_AT_10
 
 
-                ;The byte at $Cn11 is not used
+                ;The byte at $Cn11 is not used. The value of stock firmware is $90
                 .assert .LOBYTE(*) = $11, error, "Code not at $Cn11"
-                .byte $00
+                .byte $90
                 
                 ;***********************************************
                 ;Duplicate entry point of xsetmou routine
@@ -100,7 +133,7 @@ boot:           lda #MODE_COPYBC        ;Copy bootcode to RAM
                 ;***********************************************                
                 .assert .LOBYTE(*) = $12, error, "Code not at $Cn12"
                 .byte .LOBYTE(to_xsetmou)
-to_xsetmou:     jmp xsetmou
+
 
 ;---------------------------------------------------------------
 ; ProDOS and Smartpoint Entry Point
@@ -164,6 +197,15 @@ stcmd:          .byte PD_READ   ;read command
                 .word 0000      ;Block Number
 STCMDLEN        = (* - stcmd)    
 .endif                        
+
+;
+; Mouse Firmware compatibility
+;
+                .segment "SLOTROM_4B"
+                .org $C44B
+                ;jmp xsetmou instruction must be located at $C44B
+                .assert .LOBYTE(*) = $4B, error, "Code not at $Cn4B"
+to_xsetmou:     jmp xsetmou
 
 ;
 ; Data Table for MegaFlash Device

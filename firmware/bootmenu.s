@@ -107,7 +107,7 @@ bmentrypatch:   stz toshowbootmenu      ;Assume not display boot menu
                 bit butn0               ;N-Flag = OA status
                 jmp bmentrypatch2       ;Continue there
                 
-                .segment "SLOTROM"
+                .segment "SLOTROM_4E"
                 .reloc
 bmentrypatch2:  bmi oa_on               ;Branch if OA is pressed
                 bcc to_rts              ;Branch if CA is not pressed

@@ -1048,7 +1048,7 @@ WRRAMCODELEN    = (* - wrramcode)
 ;         ($BF90-$BF93) for ProDOS < 2.5
 ;         ($BF8E-$BF93) for ProDOS 2.5 
 ;
-                .segment "SLOTROM"
+                .segment "SLOTROM_4E"
                 .reloc
 clockdriver:    lda #MODE_CLOCKDRV
                 jmp slxeq       ;jsr + rts
