@@ -23,7 +23,7 @@
 ; For mouse firmware compatibility patch (jmp xsetmou)
 
 ; SLOTROM_4E: $C44E-$C47F
-; For megaflash.s and bootmenu.save
+; For ProDOS and Smartport Driver entry points, megaflash.s and bootmenu.save
 ;
 ; SLOTROM_90: $C490-$C4F7
 ; For fpu.s
@@ -152,6 +152,8 @@ boot:           lda #MODE_COPYBC        ;Copy bootcode to RAM
 ; ProDOS and Smartpoint Entry Point
 ;
 ;
+                .segment "SLOTROM_4E"
+                .reloc
 ;ProDOS Block Device Driver Entry Point
 p8entry:        lda #MODE_PRODOS
                 skip2           ;skip lda instruction
