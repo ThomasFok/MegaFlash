@@ -1504,6 +1504,67 @@ static void DoTFTPSaveLastServer() {
   SaveTFTPLastServer(strtrim(hostname));  
 }
 
+/////////////////////////////////////////////////////////////
+// Caputre Serial Port Output from Apple
+// When Apple sends a character out to serial port through
+// the built-in firmware, the character and serial port
+// number are captured and send to MegaFlash with CMD_SEROUT_CAPTURE
+// command.
+//
+// If the MegaFlash is running older version of firmware version and
+// does not support CMD_SEROUT_CAPTURE, it returns error MFERR_UNKNOWNCMD.
+//
+// If the MegaFlash supports CMD_SEROUT_CAPTURE command, MegaFlash is responsible
+// to tell Apple whether it sends the character out to hardware serial port.
+// To send the character out, this function should return MFERR_ERRORASFLAG.
+// To stop Apple from sending the character, this function should reports
+// no error by calling ClearError().
+//
+//
+// Parameter Buffer Input:
+//   character  - Character to be sent to serial port
+//   slot       - Slot Number (0xC1 or 0xC2)
+//   WE Key     - Write Enable Key
+//
+// Possible Errors:
+//   MFERR_ERRORASFLAG
+//   MFERR_INVALIDWEKEY
+//   MFERR_INVALIDARG
+//
+static void DoSerOutCapture() {
+  //Validate Write Enable Key
+  if (!CheckWriteEnableKey(2)) {
+    goto exit;
+  }
+  
+  char ch = parameterBuffer[0];
+  uint8_t slot = parameterBuffer[1];
+  
+  //
+  // If data is from port 1 (Print Port), redirect it to UART and stop Apple from sending it
+  // Note: UART is off in release build.
+  // If data is from port 2 (Communication Port), returns MFERR_ERRORASFLAG to tell Apple to send the char out.
+  //
+  if (slot == 0xc1) {
+    ch &= 0x7f;
+    printf("%c",ch);
+    
+    //Translate CR to CR+LF
+    if (ch==13) printf("%c", 10);
+    
+    //Don't send the char. to Apple serial port
+    ClearError(); 
+  } else if (slot == 0xc2) {
+    SetError(MFERR_ERRORASFLAG);
+  } else {
+    ERROR_PRINTF("DoSerOutCapture() invalid slot. slot=0x%x\n",slot);
+    SetError(MFERR_INVALIDARG);
+  }    
+
+exit:
+  ResetParamPointer();
+}
+
 
 /********************************************************************/
 
@@ -1716,6 +1777,9 @@ void DoCommand(const uint32_t command) {
       DoTFTPSaveLastServer();
       break;
     #endif
+    case CMD_SEROUT_CAPTURE:
+      DoSerOutCapture();
+      break;
     default:
       //Unknown Command
       SetError(MFERR_UNKNOWNCMD);
