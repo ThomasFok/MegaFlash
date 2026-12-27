@@ -75,13 +75,13 @@ serout3hook:
                 
                 ;Push A and X to parameter buffer
                 stz cmdreg              ;Reset Buffer Pointers
-                pha                     ;save A
+                pha                     ;save A. Do something useful while MegaFlash executes Reset Buffer Pointers command
                 sta paramreg            ;Char code
                 stx paramreg            ;Slot ($Cn)
                 lda #WE_KEY             ;Write Enable Key
                 sta paramreg
 
-                lda #CMD_SERIAL_CAPTURE ;destroy A
+                lda #CMD_SEROUT_CAPTURE ;destroy A
                 jsr execute             ;
                 pla                     ;restore A. C and V flags not affected                
                 bvs sendchar            ;V Flag set if error. Error means MegaFlash tells us to send the character to serial port
@@ -89,6 +89,6 @@ serout3hook:
                 ;don't send char to serial port
                 rts
 sendchar:
-mf_notexist:    jmp serout4
+mf_notexist:    jmp serout4             ;jmp to original implementation
 
      

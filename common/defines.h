@@ -80,8 +80,8 @@
 
 /* 0x60-0x7f: Reserved for CoGS */
 
-/* Experimental: Serial Port Capture */
-#define CMD_SERIAL_CAPTURE      0x80
+/* Experimental: Serial Port Output Capture */
+#define CMD_SEROUT_CAPTURE      0x80
 
 //MegaFlash Error Code
 #define MFERR_NONE         0x00  /* No Error*/
