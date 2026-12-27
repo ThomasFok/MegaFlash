@@ -181,6 +181,9 @@ coldstartinit:
                 sta acia1cmd
                 lda acia1status         ;Clear IRQ Status
                 .endif
+                
+                ;Set number of Slinky RAM bank to 0
+                stz numbanks
 
                 ;Switch MegaFlash from Slinky mode to native mode by
                 ;reading the Magic Address sequence

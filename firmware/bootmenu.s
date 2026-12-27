@@ -86,7 +86,7 @@ LINE24  = $7D0
 ; To show Boot Menu when Ctrl-CA-Reset is pressed.
 ;
 ; The routine from $FAC8 to $FAD6 check the status of OA (Open Apple)
-; and CA (Closed Apple) key during reset.
+; and CA (Closed Apple or Option) key during reset.
 ; If only OA is pressed, it jumps to PWRUP ($FAA6) to cold start.
 ; If both keys are pressed, it jumps to BANGER ($C7C1) to do self-test.
 ; If none is pressed, it simply RTS.

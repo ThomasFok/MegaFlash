@@ -57,8 +57,7 @@
                 ;
                 ; Exports
                 ;
-                .export numbanks,pwrup,fpuenabled,toshowbootmenu        
-                .export scratch4,scratch5,scratch6,scratch7
+                .export numbanks,fpuenabled,toshowbootmenu        
                 .export copybc
                 .exportzp SLOTX16                       
 
@@ -70,18 +69,32 @@ SLOT            EQU     4               ;IIc/IIc+
 SLOTX16         EQU     (SLOT*16)       ;$n0
 SLOTCN          EQU     ($C0+SLOT)      ;$Cn
 
-
 ;
-;Slot Scratch RAM
+;Slot 4 Screen Hole Usage
+;Refer to Apple IIc Technical Reference 2nd Edition P.440-442 for details
+;
+; $047C: Num of Slinky RAM bank in Apple IIc
+; $04FC: Owner of Serial Buffer
+; $057C: Pointer to next stroage location for keyboard buffer (serial port firmware)
+; $05FC: Pointer to next stroage location for keyboard buffer (serial port firmware)
+; $067C: Pointer to next retrieval location for serial buffer
+; $06FC: Pointer to next retrieval location for serial buffer
+; $077C: Set to $A5 after power up by Slinky Firmware.
+; $07FC: Reserved. Should be unused.
+;
+; Our usage:
+; numbanks is set to 0 in coldstartinit to indicate there is no Slinky RAM.
+; $077C: (toshowbootmenu) Used by reset routine to indicate if bootmenu should be shown.
+; $07FC: (fpuenabled)     MSB is set if FPU is enabled in Control Panel
 ;
 numbanks        :=      ($0478 + SLOT)  ;Num of Slinky RAM bank in Apple IIc
-pwrup           :=      ($04F8 + SLOT)  ;Set to $A5 after power up by Slinky Firmware
-toshowbootmenu  :=      ($0578 + SLOT)  
-fpuenabled      :=      ($05F8 + SLOT)  ;MSB is set if FPU is enabled in Control Panel
-scratch4        :=      ($0678 + SLOT)  
-scratch5        :=      ($06F8 + SLOT)
-scratch6        :=      ($0778 + SLOT)
-scratch7        :=      ($07F8 + SLOT)
+reserved1       :=      ($04F8 + SLOT)  ;Owner of Serial Buffer
+reserved2       :=      ($0578 + SLOT)  ;Pointer to next stroage location for keyboard buffer
+reserved3       :=      ($05F8 + SLOT)  ;Pointer to next stroage location for keyboard buffer
+reserved4       :=      ($0678 + SLOT)  ;Pointer to next retrieval location for serial buffer
+reserved5       :=      ($06F8 + SLOT)  ;Pointer to next retrieval location for serial buffer
+toshowbootmenu  :=      ($0778 + SLOT)  ;MSB is set if boot menu should be shown
+fpuenabled      :=      ($07F8 + SLOT)  ;MSB is set if FPU is enabled in Control Panel
 
 ;Address of xsetmou routine in slot 7
 xsetmou         :=      $C71C
