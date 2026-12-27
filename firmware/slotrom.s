@@ -23,13 +23,13 @@
 ; For mouse firmware compatibility patch (jmp xsetmou)
 
 ; SLOTROM_4E: $C44E-$C47F
-; For ProDOS and Smartport Driver entry points, megaflash.s and bootmenu.save
+; For ProDOS and Smartport Driver entry points, megaflash.s and bootmenu.s
 ;
 ; SLOTROM_90: $C490-$C4F7
 ; For fpu.s
 ;
 ; SLOTROM_F8: $C4F8-$C4FF
-; For ProDOS/Smarport Data Table
+; For ProDOS/Smartport Data Table
 ;
 ; Segment SLOTROM is not currently used.
 ; The linker should put it at the empty space after SLOTROM_00
@@ -147,32 +147,6 @@ boot:           lda #MODE_COPYBC        ;Copy bootcode to RAM
                 .assert .LOBYTE(*) = $12, error, "Code not at $Cn12"
                 .byte .LOBYTE(to_xsetmou)
 
-
-;---------------------------------------------------------------
-; ProDOS and Smartpoint Entry Point
-;
-;
-                .segment "SLOTROM_4E"
-                .reloc
-;ProDOS Block Device Driver Entry Point
-p8entry:        lda #MODE_PRODOS
-                skip2           ;skip lda instruction
-                        
-;Smartpoint Driver Entry Point
-spentry:        lda #MODE_SP
-;--------             
-                ;Common entry point of ProDOS and Smartport Driver
-                        
-                ;Save Stack Pointer to X
-                tsx                     
-                
-                ;Execute the command, A=mode, X=Stack Pointer
-                jsr slxeq
-                
-                ;setup carry flag
-                cmp #1  ;Carry =1 if a is not 0 (i.e. >=1)
-                rts                     
-                        
 ;--------------------------------------------
 ; Speed Test routine to measure the performance
 ; Read Block 0 to $2000 and time taken is printed
@@ -221,6 +195,31 @@ STCMDLEN        = (* - stcmd)
                 ;jmp xsetmou instruction must be located at $C44B
                 .assert .LOBYTE(*) = $4B, error, "Code not at $Cn4B"
 to_xsetmou:     jmp xsetmou
+
+;---------------------------------------------------------------
+; ProDOS and Smartpoint Driver Entry Point
+;
+;
+                .segment "SLOTROM_4E"
+                .reloc
+;ProDOS Block Device Driver Entry Point
+p8entry:        lda #MODE_PRODOS
+                skip2           ;skip lda instruction
+                        
+;Smartpoint Driver Entry Point
+spentry:        lda #MODE_SP
+;--------             
+                ;Common entry point of ProDOS and Smartport Driver
+                        
+                ;Save Stack Pointer to X
+                tsx                     
+                
+                ;Execute the command, A=mode, X=Stack Pointer
+                jsr slxeq
+                
+                ;setup carry flag
+                cmp #1  ;Carry =1 if a is not 0 (i.e. >=1)
+                rts      
 
 ;
 ; Data Table for MegaFlash Device
