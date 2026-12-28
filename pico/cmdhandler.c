@@ -1545,25 +1545,75 @@ static void DoSerOutRedirect() {
   // Note: UART is off in release build.
   // If data is from port 2 (Communication Port), returns MFERR_ERRORASFLAG to tell Apple to send the char out.
   //
-  if (slot == 0xc1) {
-    ch &= 0x7f;
-    printf("%c",ch);
-    
-    //Translate CR to CR+LF
-    if (ch==13) printf("%c", 10);
-    
-    //Don't send the char. to Apple serial port
-    ClearError(); 
-  } else if (slot == 0xc2) {
+  if (slot == 0xc2) {
     //Don't redirect slot 2
     SetError(MFERR_ERRORASFLAG);
-  } else {
-    ERROR_PRINTF("DoSerOutRedirect() invalid slot. slot=0x%x\n",slot);
+    goto exit;
+  } 
+  if (slot != 0xc1) {
+    ERROR_PRINTF("DoSerInRedirect() invalid slot. slot=0x%x\n",slot);
     SetError(MFERR_INVALIDARG);
-  }    
+    goto exit;
+  }
+  
+  //Redirect slot 1 to UART
+  ch &= 0x7f;
+  printf("%c",ch);
+  
+  //Translate CR to CR+LF
+  if (ch==13) printf("%c", 10);
+  
+  //Don't send the char. to Apple serial port
+  ClearError(); 
 
 exit:
   ResetParamPointer();
+}
+
+//slot
+//WE Key
+static void DoSerInRedirect(){
+  //Validate Write Enable Key
+  if (!CheckWriteEnableKey(1)) {
+    goto exit;
+  }
+  
+  uint8_t slot = parameterBuffer[0];
+  
+  if (slot == 0xc2) {
+    //Don't redirect slot 2
+    SetError(MFERR_ERRORASFLAG);
+    goto exit;
+  } 
+  if (slot != 0xc1) {
+    ERROR_PRINTF("DoSerInRedirect() invalid slot. slot=0x%x\n",slot);
+    SetError(MFERR_INVALIDARG);
+    goto exit;
+  }
+  
+  //Send "Hello\r" to Apple every three seconds
+  static absolute_time_t next_sendout_at = 0;
+  static uint32_t current_index = 0;
+  static const char text[]="Hello\r";
+  
+  if (time_reached(next_sendout_at)) {
+    parameterBuffer[0] = 0x80; //character available flag
+    parameterBuffer[1] = text[current_index];
+    //advance current_index
+    ++current_index;
+    if (current_index==strlen(text)) {
+      current_index = 0;
+      next_sendout_at = make_timeout_time_ms(3000);
+    }
+  } else {
+    //No character is sent to Apple
+    parameterBuffer[0] = 0x00;
+    parameterBuffer[1] = 0x00;
+  }
+  
+  
+exit:
+  ResetParamPointer();  
 }
 
 
@@ -1780,6 +1830,9 @@ void DoCommand(const uint32_t command) {
     #endif
     case CMD_SEROUT_REDIRECT:
       DoSerOutRedirect();
+      break;
+    case CMD_SERIN_REDIRECT:
+      DoSerInRedirect();
       break;
     default:
       //Unknown Command
