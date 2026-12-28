@@ -114,7 +114,7 @@
                 .export isonline,getdevstatus,getunitstatus,readblock,writeblock,coldstartinit,writeblocksizetovdh
                 .export getdsb,getdib
                 .export clockdriver,clockdriverimpl,loadcpanel
-                .export chkmegaflash,execute,writewekey,swjmp_ay
+                .export chkmegaflash,execute,swjmp_ay
                 
                 ;.exportzp SPNUMDEV
                 .if DEBUG
@@ -209,7 +209,8 @@ coldstartinit:
                 ;configure the machine
 
                 stz cmdreg              ;Reset buffer pointers
-                jsr writewekey          ;Put Write Enable key to parameter buffer
+                lda #WE_KEY             ;Put Write Enable key to parameter buffer
+                sta paramreg
                 
                 lda #CMD_COLDSTART
                 jsr execute
@@ -300,7 +301,7 @@ shortdelay:     jsr :+
 
 ;***********************************************************
 ;
-; MegaFlash Access Routines
+; Device / Unit Status
 ; 
 ;***********************************************************          
      
@@ -308,7 +309,6 @@ shortdelay:     jsr :+
 ;Check if MegaFlash exists
 ;
 ;c=0 if exist, =1 if not exist
-;A=0 if exist, =$FF if not exist
 ;
                 .segment HOMESEGMENT
                 .reloc
@@ -362,20 +362,7 @@ notbusy:        ;Error Flag set?
                 ;MegaFlash exist
                 clc
                 rts
-
-;--------------------------------------------------------------------
-;Write Write Enable Key to Parameter Buffer
-;Destroy A
-;
-writewekey:     lda #WE_KEY
-                sta paramreg
-                rts
-
-;***********************************************************
-;
-; Device / Unit Status
-; 
-;***********************************************************                  
+                
              
 ;--------------------------------------------------------------------
 ;Execute MegaFlash command
@@ -528,7 +515,8 @@ writeblocksizetovdh:
                 lda spUnitNum   ;ProDOS unit number
                 sta paramreg
 
-                jsr writewekey  ;Put Write Enable key to parameter buffer
+                lda #WE_KEY     ;Write Enable Key
+                sta paramreg
 
                 lda #CMD_WRITEBLOCKSIZETOVDH
                 jsr execute
