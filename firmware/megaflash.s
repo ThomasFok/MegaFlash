@@ -365,12 +365,10 @@ notbusy:        ;Error Flag set?
 
 ;--------------------------------------------------------------------
 ;Write Write Enable Key to Parameter Buffer
-;All register are preserved.
+;Destroy A
 ;
-writewekey:     pha
-                lda #WE_KEY
+writewekey:     lda #WE_KEY
                 sta paramreg
-                pla
                 rts
 
 ;***********************************************************
