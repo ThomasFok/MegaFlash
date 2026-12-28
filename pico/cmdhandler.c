@@ -1505,7 +1505,7 @@ static void DoTFTPSaveLastServer() {
 }
 
 /////////////////////////////////////////////////////////////
-// Caputre Serial Port Output from Apple
+// Redirect Serial Port Output from Apple
 // When Apple sends a character out to serial port through
 // the built-in firmware, the character and serial port
 // number are captured and send to MegaFlash with CMD_SEROUT_REDIRECT
@@ -1537,14 +1537,19 @@ static void DoSerOutRedirect() {
     goto exit;
   }
   
+#ifdef NDEBUG
+  //Release Build
+  //Currently, nothing is implemented to utilize the serial port
+  //return MFERR_ERRORASFLAG to tell Apple to send the character to its serial port.
+  SetError(MFERR_ERRORASFLAG);
+  goto exit;
+#else
+  //Debug Build
+  //Sample Implementation
+  //Redirect slot 1 (printer port) to Pico UART.
   char ch = parameterBuffer[0];
   uint8_t slot = parameterBuffer[1];
-  
-  //
-  // If data is from port 1 (Print Port), redirect it to UART and stop Apple from sending it
-  // Note: UART is off in release build.
-  // If data is from port 2 (Communication Port), returns MFERR_ERRORASFLAG to tell Apple to send the char out.
-  //
+
   if (slot == 0xc2) {
     //Don't redirect slot 2
     SetError(MFERR_ERRORASFLAG);
@@ -1556,7 +1561,9 @@ static void DoSerOutRedirect() {
     goto exit;
   }
   
+  //
   //Redirect slot 1 to UART
+  //
   ch &= 0x7f;
   printf("%c",ch);
   
@@ -1564,28 +1571,60 @@ static void DoSerOutRedirect() {
   if (ch==13) printf("%c", 10);
   
   //Don't send the char. to Apple serial port
-  ClearError(); 
+  ClearError();
+#endif  
 
 exit:
   ResetParamPointer();
 }
 
-//slot
-//WE Key
+
+/////////////////////////////////////////////////////////////
+// Redirect Serial Port Input from Apple
+// The protocol is same as CMD_SEROUT_REDIRECT. If error is returned
+// to Apple, the Apple firmware runs the original implementation in ROM
+// and get character input from serial port.
+//
+// The first byte of parameter buffer indicates if a valid character
+// is sent to Apple. The high bit (MSB) is set if there is a character.
+// The high bit clear if there is no character.
+//
+// Parameter Buffer Input:
+//   slot       - Slot Number (0xC1 or 0xC2)
+//   WE Key     - Write Enable Key
+//
+// Parameter Buffer Output:
+//   character available flag - 0x80:With Valid Character. 0x00:No character
+//   character                - character returned to Apple.  
+//
+// Possible Errors:
+//   MFERR_ERRORASFLAG
+//   MFERR_INVALIDWEKEY
+//   MFERR_INVALIDARG
+//
 static void DoSerInRedirect(){
   //Validate Write Enable Key
   if (!CheckWriteEnableKey(1)) {
     goto exit;
   }
-  
+#ifdef NDEBUG
+  //Release Build
+  //Currently, nothing is implemented to utilize the serial port
+  //return MFERR_ERRORASFLAG to tell Apple to get the character from its serial port.
+  SetError(MFERR_ERRORASFLAG);
+  goto exit;  
+#else
+  //Debug Build
+  //Sample Implementation
+  //Send "Hello\r" to slot 2 (communication port) every 3 seconds
   uint8_t slot = parameterBuffer[0];
   
-  if (slot == 0xc2) {
-    //Don't redirect slot 2
+  if (slot == 0xc1) {
+    //Don't redirect slot 1
     SetError(MFERR_ERRORASFLAG);
     goto exit;
   } 
-  if (slot != 0xc1) {
+  if (slot != 0xc2) {
     ERROR_PRINTF("DoSerInRedirect() invalid slot. slot=0x%x\n",slot);
     SetError(MFERR_INVALIDARG);
     goto exit;
@@ -1594,14 +1633,13 @@ static void DoSerInRedirect(){
   //Send "Hello\r" to Apple every three seconds
   static absolute_time_t next_sendout_at = 0;
   static uint32_t current_index = 0;
-  static const char text[]="Hello\r";
+  static const char text[]="PRINT Hello\r";
   
   if (time_reached(next_sendout_at)) {
     parameterBuffer[0] = 0x80; //character available flag
     parameterBuffer[1] = text[current_index];
     //advance current_index
-    ++current_index;
-    if (current_index==strlen(text)) {
+    if (++current_index==strlen(text)) {
       current_index = 0;
       next_sendout_at = make_timeout_time_ms(3000);
     }
@@ -1610,7 +1648,8 @@ static void DoSerInRedirect(){
     parameterBuffer[0] = 0x00;
     parameterBuffer[1] = 0x00;
   }
-  
+  ClearError(); //Tell Apple not to read the serial port
+#endif  
   
 exit:
   ResetParamPointer();  
