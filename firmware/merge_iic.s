@@ -112,5 +112,9 @@
         ;
         ;Serial Port
         ;
-        .segment "B1_C24F"              ;SEROUT3 hook
-        .incbin "b1_c24f.bin"  
+        .segment "B1_C24F"              ;SEROUT3 Hook
+        .incbin "b1_c24f.bin"
+        
+        .segment "B1_C2C3"              ;XRDSER Hook
+        .incbin "b1_c2c3.bin"
+        
