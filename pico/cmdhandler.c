@@ -1508,13 +1508,13 @@ static void DoTFTPSaveLastServer() {
 // Caputre Serial Port Output from Apple
 // When Apple sends a character out to serial port through
 // the built-in firmware, the character and serial port
-// number are captured and send to MegaFlash with CMD_SEROUT_CAPTURE
+// number are captured and send to MegaFlash with CMD_SEROUT_REDIRECT
 // command.
 //
 // If the MegaFlash is running older version of firmware version and
-// does not support CMD_SEROUT_CAPTURE, it returns error MFERR_UNKNOWNCMD.
+// does not support CMD_SEROUT_REDIRECT, it returns error MFERR_UNKNOWNCMD.
 //
-// If the MegaFlash supports CMD_SEROUT_CAPTURE command, MegaFlash is responsible
+// If the MegaFlash supports CMD_SEROUT_REDIRECT command, MegaFlash is responsible
 // to tell Apple whether it sends the character out to hardware serial port.
 // To send the character out, this function should return MFERR_ERRORASFLAG.
 // To stop Apple from sending the character, this function should reports
@@ -1531,7 +1531,7 @@ static void DoTFTPSaveLastServer() {
 //   MFERR_INVALIDWEKEY
 //   MFERR_INVALIDARG
 //
-static void DoSerOutCapture() {
+static void DoSerOutRedirect() {
   //Validate Write Enable Key
   if (!CheckWriteEnableKey(2)) {
     goto exit;
@@ -1555,9 +1555,10 @@ static void DoSerOutCapture() {
     //Don't send the char. to Apple serial port
     ClearError(); 
   } else if (slot == 0xc2) {
+    //Don't redirect slot 2
     SetError(MFERR_ERRORASFLAG);
   } else {
-    ERROR_PRINTF("DoSerOutCapture() invalid slot. slot=0x%x\n",slot);
+    ERROR_PRINTF("DoSerOutRedirect() invalid slot. slot=0x%x\n",slot);
     SetError(MFERR_INVALIDARG);
   }    
 
@@ -1777,8 +1778,8 @@ void DoCommand(const uint32_t command) {
       DoTFTPSaveLastServer();
       break;
     #endif
-    case CMD_SEROUT_CAPTURE:
-      DoSerOutCapture();
+    case CMD_SEROUT_REDIRECT:
+      DoSerOutRedirect();
       break;
     default:
       //Unknown Command

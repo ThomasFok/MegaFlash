@@ -107,7 +107,8 @@ CMD_TFTPSAVELASTSERVER  =       $53
 ; $60-$7F: Reserved for CoGS
 
 ; Experimental: Serial Port Output Capture
-CMD_SEROUT_CAPTURE      =       $80
+CMD_SEROUT_REDIRECT     =       $80
+CMD_SERIN_REDIRECT      =       $81
 
 
 WE_KEY                  =       $71     ;Write Enable Key
