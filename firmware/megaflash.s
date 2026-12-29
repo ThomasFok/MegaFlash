@@ -86,9 +86,7 @@
                 ;imports
                 ;
                 ;From slotrom.s
-                .import numbanks,pwrup,fpuenabled
-
-                .import toshowbootmenu
+                .import numbanks,fpuenabled
 
                 ;From smartport.s
                 .importzp spCommand,spUnitNum,spBlockNum24,spIOPointer,spStatusListPtr,errorno
@@ -181,9 +179,6 @@ coldstartinit:
                 sta acia1cmd
                 lda acia1status         ;Clear IRQ Status
                 .endif
-                
-                ;Set number of Slinky RAM bank to 0
-                stz numbanks
 
                 ;Switch MegaFlash from Slinky mode to native mode by
                 ;reading the Magic Address sequence
@@ -246,16 +241,16 @@ fpudisabled:
                 jsr setpowerupspeed
 .endif   
 
-
 nomf:
                 ;Execute Boot Menu if enabled
-                lda #$80                ;Bit 7
-                trb toshowbootmenu      ;Test and Reset MSB of toshowbootmenu
-                beq nobootmenu
+                ;bit 7 of numbanks is the flag.
+                ;Refer to slotrom.s for details
+                bit numbanks            ;Test bit 7
+                bpl nobootmenu
       
                 jsr copybm              ;Copy Boot Menu code to RAM
                 ld16iay BMRUN-1         ;Execute Boot Menu. Load AY = BMRUN-1
-                bra swjmp_ay_sp0        ;jmp to it
+                bra csi_exit
 
 nobootmenu:     ;exit here
                 ;The original code at $BF19 is jmp($0000)
@@ -269,8 +264,11 @@ nobootmenu:     ;exit here
                 bne :+          ;If not 0, dec low byte only
                 dey             ;Dec High Byte
 :               dec             ;Dec Low Byte
-                ;fall into swjmp_ay_sp0
                 
+csi_exit:       ;Set number of Slinky RAM bank to 0
+                stz numbanks
+                ;fall into swjmp_ay_sp0
+ 
 ;----------------------------------------------------------
 ;JMP to Bank 0 address
 ;After coldstartinit, we need to jump back to main bank

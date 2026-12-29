@@ -30,7 +30,7 @@
                 ;imports
                 ;
                 ;From slotrom.s
-                .import toshowbootmenu
+                .import toshowbootmenu,numbanks
 
                 ;From accel.s (IIC+ Only)
                 .ifdef IICP
@@ -102,7 +102,10 @@ banger          := $C7C1
 
                 .segment "B0_FAC8"
                 .reloc
-bmentrypatch:   stz toshowbootmenu      ;Assume not display boot menu
+bmentrypatch:   ;Bit 7 of numbanks to signal coldstartinit whether to show boot menu
+                ;Refer to slotrom.s for details.
+                lda #$80                ;bit 7                
+                trb numbanks            ;reset bit 7
                 asl butn1               ;C-Flag = CA status
                 bit butn0               ;N-Flag = OA status
                 jmp bmentrypatch2       ;Continue there
@@ -111,8 +114,8 @@ bmentrypatch:   stz toshowbootmenu      ;Assume not display boot menu
                 .reloc
 bmentrypatch2:  bmi oa_on               ;Branch if OA is pressed
                 bcc to_rts              ;Branch if CA is not pressed
-                dec toshowbootmenu      ;Enable Boot Menu, by change it from 0 to $FF
-to_pwrup:       jmp pwrup               ;Then, goto pwrup
+                tsb numbanks            ;Enable Boot Menu, by setting bit 7
+to_pwrup:       jmp pwrup               ;Then, goto pwrup (Ctrl-OA-Reset)
 to_rts:         rts                     ;Ctrl-Reset
 oa_on:          bcc to_pwrup            ;Branch if CA is not pressed
 to_banger:      jmp banger              ;Self-Test

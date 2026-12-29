@@ -57,7 +57,7 @@
                 ;
                 ; Exports
                 ;
-                .export numbanks,fpuenabled,toshowbootmenu        
+                .export numbanks,fpuenabled        
                 .export copybc
                 .exportzp SLOTX16                       
 
@@ -70,7 +70,7 @@ SLOTX16         EQU     (SLOT*16)       ;$n0
 SLOTCN          EQU     ($C0+SLOT)      ;$Cn
 
 ;
-;Slot 4 Screen Hole Usage
+;Slot 4 Screen Hole Usage in stock ROM
 ;Refer to Apple IIc Technical Reference 2nd Edition P.440-442 for details
 ;
 ; $047C: Num of Slinky RAM bank in Apple IIc
@@ -85,7 +85,12 @@ SLOTCN          EQU     ($C0+SLOT)      ;$Cn
 ; Our usage:
 ; numbanks is set to 0 in coldstartinit to indicate there is no Slinky RAM.
 ; $077C: (fpuenabled)     MSB is set if FPU is enabled in Control Panel
-; $07FC: (toshowbootmenu) Used by reset routine to indicate if bootmenu should be shown.
+; $047C: (numbanks) In case some application programs read this address to determine the 
+; slinky RAM size, coldstartinit routine sets numbanks to 0.
+; This address is also used by reset routine to signal coldstartinit whether it should
+; shows the boot menu. The bmentrypatch and bmentrypatch2 routines set bit 7 of numbanks
+; if boot menu should be shown. Then, coldstartinit routine checks this bit and reset
+; numbanks to 0 before exit.
 ;
 numbanks        :=      ($0478 + SLOT)  ;Num of Slinky RAM bank in Apple IIc
 reserved1       :=      ($04F8 + SLOT)  ;Owner of Serial Buffer
@@ -94,7 +99,7 @@ reserved3       :=      ($05F8 + SLOT)  ;Pointer to next storage location for ke
 reserved4       :=      ($0678 + SLOT)  ;Pointer to next retrieval location for serial buffer
 reserved5       :=      ($06F8 + SLOT)  ;Pointer to next retrieval location for serial buffer
 fpuenabled      :=      ($0778 + SLOT)  ;MSB is set if FPU is enabled in Control Panel
-toshowbootmenu  :=      ($07F8 + SLOT)  ;MSB is set if boot menu should be shown
+reserved7       :=      ($07F8 + SLOT)  ;Not Used
 
 
 ;Address of xsetmou routine in slot 7
