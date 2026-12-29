@@ -114,7 +114,7 @@ bmentrypatch:   ;Bit 7 of numbanks to signal coldstartinit whether to show boot 
                 .reloc
 bmentrypatch2:  bmi oa_on               ;Branch if OA is pressed
                 bcc to_rts              ;Branch if CA is not pressed
-                tsb numbanks            ;Enable Boot Menu, by setting bit 7
+                tsb numbanks            ;Enable Boot Menu, by setting bit 7. (A=$80)
 to_pwrup:       jmp pwrup               ;Then, goto pwrup (Ctrl-OA-Reset)
 to_rts:         rts                     ;Ctrl-Reset
 oa_on:          bcc to_pwrup            ;Branch if CA is not pressed
