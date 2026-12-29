@@ -238,9 +238,9 @@ noautoboot:
 fpudisabled:
 .endif
 
+.ifdef IICP            
                 ;Set Power Up CPU Speed
                 ;
-.ifdef IICP            
                 ;A = configbyte1
                 and #CPUSPEEDFLAG
                 jsr setpowerupspeed
@@ -249,9 +249,9 @@ fpudisabled:
 
 nomf:
                 ;Execute Boot Menu if enabled
-                bit toshowbootmenu      ;Test MSB of toshowbootmenu
-                bpl nobootmenu
-                stz toshowbootmenu      ;Clear the MSB of toshowbootmenu
+                lda #$80                ;Bit 7
+                trb toshowbootmenu      ;Test and Reset MSB of toshowbootmenu
+                beq nobootmenu
       
                 jsr copybm              ;Copy Boot Menu code to RAM
                 ld16iay BMRUN-1         ;Execute Boot Menu. Load AY = BMRUN-1
