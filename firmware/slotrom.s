@@ -84,8 +84,8 @@ SLOTCN          EQU     ($C0+SLOT)      ;$Cn
 ;
 ; Our usage:
 ; numbanks is set to 0 in coldstartinit to indicate there is no Slinky RAM.
-; $077C: (toshowbootmenu) Used by reset routine to indicate if bootmenu should be shown.
-; $07FC: (fpuenabled)     MSB is set if FPU is enabled in Control Panel
+; $077C: (fpuenabled)     MSB is set if FPU is enabled in Control Panel
+; $07FC: (toshowbootmenu) Used by reset routine to indicate if bootmenu should be shown.
 ;
 numbanks        :=      ($0478 + SLOT)  ;Num of Slinky RAM bank in Apple IIc
 reserved1       :=      ($04F8 + SLOT)  ;Owner of Serial Buffer
@@ -93,8 +93,9 @@ reserved2       :=      ($0578 + SLOT)  ;Pointer to next stroage location for ke
 reserved3       :=      ($05F8 + SLOT)  ;Pointer to next stroage location for keyboard buffer
 reserved4       :=      ($0678 + SLOT)  ;Pointer to next retrieval location for serial buffer
 reserved5       :=      ($06F8 + SLOT)  ;Pointer to next retrieval location for serial buffer
-toshowbootmenu  :=      ($0778 + SLOT)  ;MSB is set if boot menu should be shown
-fpuenabled      :=      ($07F8 + SLOT)  ;MSB is set if FPU is enabled in Control Panel
+fpuenabled      :=      ($0778 + SLOT)  ;MSB is set if FPU is enabled in Control Panel
+toshowbootmenu  :=      ($07F8 + SLOT)  ;MSB is set if boot menu should be shown
+
 
 ;Address of xsetmou routine in slot 7
 xsetmou         :=      $C71C
