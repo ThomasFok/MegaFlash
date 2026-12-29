@@ -91,9 +91,9 @@ LINE24  = $7D0
 ; If both keys are pressed, it jumps to BANGER ($C7C1) to do self-test.
 ; If none is pressed, it simply RTS.
 ;
-; Patch it so that when only CA is pressed, a Boot Menu is shown.
+; Patch it so that when only CA (Option) key is pressed, a Boot Menu is shown.
 ; When this condition is detected, MSB of screen hole address
-; toshowbootmenu is set and then jmp to PWRUP to continue 
+; numbanks is set and then jmp to PWRUP to continue 
 ; the boot process. The coldstartinit routine in megaflash.s 
 ; will display the boot menu.
                 
