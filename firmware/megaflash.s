@@ -265,7 +265,7 @@ nobootmenu:     ;exit here
                 dey             ;Dec High Byte
 :               dec             ;Dec Low Byte
                 
-csi_exit:       ;Set number of Slinky RAM bank to 0
+csi_exit:       ;Set number of Slinky RAM banks to 0
                 stz numbanks
                 ;fall into swjmp_ay_sp0
  
