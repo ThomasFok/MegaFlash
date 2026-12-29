@@ -75,8 +75,8 @@ SLOTCN          EQU     ($C0+SLOT)      ;$Cn
 ;
 ; $047C: Num of Slinky RAM bank in Apple IIc
 ; $04FC: Owner of Serial Buffer
-; $057C: Pointer to next stroage location for keyboard buffer (serial port firmware)
-; $05FC: Pointer to next stroage location for keyboard buffer (serial port firmware)
+; $057C: Pointer to next storage location for keyboard buffer (serial port firmware)
+; $05FC: Pointer to next storage location for keyboard buffer (serial port firmware)
 ; $067C: Pointer to next retrieval location for serial buffer
 ; $06FC: Pointer to next retrieval location for serial buffer
 ; $077C: Set to $A5 after power up by Slinky Firmware.
@@ -89,8 +89,8 @@ SLOTCN          EQU     ($C0+SLOT)      ;$Cn
 ;
 numbanks        :=      ($0478 + SLOT)  ;Num of Slinky RAM bank in Apple IIc
 reserved1       :=      ($04F8 + SLOT)  ;Owner of Serial Buffer
-reserved2       :=      ($0578 + SLOT)  ;Pointer to next stroage location for keyboard buffer
-reserved3       :=      ($05F8 + SLOT)  ;Pointer to next stroage location for keyboard buffer
+reserved2       :=      ($0578 + SLOT)  ;Pointer to next storage location for keyboard buffer
+reserved3       :=      ($05F8 + SLOT)  ;Pointer to next storage location for keyboard buffer
 reserved4       :=      ($0678 + SLOT)  ;Pointer to next retrieval location for serial buffer
 reserved5       :=      ($06F8 + SLOT)  ;Pointer to next retrieval location for serial buffer
 fpuenabled      :=      ($0778 + SLOT)  ;MSB is set if FPU is enabled in Control Panel
