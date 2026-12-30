@@ -30,7 +30,7 @@
                 ;imports
                 ;
                 ;From slotrom.s
-                .import toshowbootmenu,numbanks
+                .import numbanks
 
                 ;From accel.s (IIC+ Only)
                 .ifdef IICP
