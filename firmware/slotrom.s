@@ -2,6 +2,39 @@
 ; Apple IIc MegaFlash Firmware
 ; Module: Slot Rom and Bootcode
 ;
+; Slot ROM $C400-$C4FF Address Map
+; Requirement:
+; 1) Boot Code must start at $C400
+;
+; 2) For Mouse Firmware Compatiblity. 
+;   $C412 must be $4B
+;   $C44B: jmp xsetmou ($4C 1C C7)
+;
+; 3) Data Table of ProDOS/Smartport at $C4F8
+;
+; 4) $C480-$C48F is reserved for Mocking Board I/O
+;
+; So, the slot rom is divided into several segements
+;
+; SLOTROM_00: $C400-$C44A
+; For boot code
+;
+; SLOTROM_4B: $C44B-$C44D
+; For mouse firmware compatibility patch (jmp xsetmou)
+
+; SLOTROM_4E: $C44E-$C47F
+; For ProDOS and Smartport Driver entry points, megaflash.s and bootmenu.s
+;
+; SLOTROM_90: $C490-$C4F7
+; For fpu.s
+;
+; SLOTROM_F8: $C4F8-$C4FF
+; For ProDOS/Smartport Data Table
+;
+; Segment SLOTROM is not currently used.
+; The linker should put it at the empty space after SLOTROM_00
+;
+
 
                 ;All codes default to this segment
                 .define HOMESEGMENT "ROM3"
@@ -24,8 +57,7 @@
                 ;
                 ; Exports
                 ;
-                .export numbanks,pwrup,fpuenabled,toshowbootmenu        
-                .export scratch4,scratch5,scratch6,scratch7
+                .export numbanks,fpuenabled        
                 .export copybc
                 .exportzp SLOTX16                       
 
@@ -37,18 +69,38 @@ SLOT            EQU     4               ;IIc/IIc+
 SLOTX16         EQU     (SLOT*16)       ;$n0
 SLOTCN          EQU     ($C0+SLOT)      ;$Cn
 
-
 ;
-;Slot Scratch RAM
+;Slot 4 Screen Hole Usage in stock ROM
+;Refer to Apple IIc Technical Reference 2nd Edition P.440-442 for details
+;
+; $047C: Num of Slinky RAM bank in Apple IIc
+; $04FC: Owner of Serial Buffer
+; $057C: Pointer to next storage location for keyboard buffer (serial port firmware)
+; $05FC: Pointer to next storage location for keyboard buffer (serial port firmware)
+; $067C: Pointer to next retrieval location for serial buffer
+; $06FC: Pointer to next retrieval location for serial buffer
+; $077C: Set to $A5 after power up by Slinky Firmware.
+; $07FC: Reserved. Should be unused.
+;
+; Our usage:
+; numbanks is set to 0 in coldstartinit to indicate there is no Slinky RAM.
+; $077C: (fpuenabled)     MSB is set if FPU is enabled in Control Panel
+; $047C: (numbanks) In case some application programs read this address to determine the 
+; slinky RAM size, coldstartinit routine sets numbanks to 0.
+; This address is also used by reset routine to signal coldstartinit whether it should
+; shows the boot menu. The bmentrypatch and bmentrypatch2 routines set bit 7 of numbanks
+; if boot menu should be shown. Then, coldstartinit routine checks this bit and reset
+; numbanks to 0 before exit.
 ;
 numbanks        :=      ($0478 + SLOT)  ;Num of Slinky RAM bank in Apple IIc
-pwrup           :=      ($04F8 + SLOT)  ;Set to $A5 after power up by Slinky Firmware
-toshowbootmenu  :=      ($0578 + SLOT)  
-fpuenabled      :=      ($05F8 + SLOT)  ;MSB is set if FPU is enabled in Control Panel
-scratch4        :=      ($0678 + SLOT)  
-scratch5        :=      ($06F8 + SLOT)
-scratch6        :=      ($0778 + SLOT)
-scratch7        :=      ($07F8 + SLOT)
+reserved1       :=      ($04F8 + SLOT)  ;Owner of Serial Buffer
+reserved2       :=      ($0578 + SLOT)  ;Pointer to next storage location for keyboard buffer
+reserved3       :=      ($05F8 + SLOT)  ;Pointer to next storage location for keyboard buffer
+reserved4       :=      ($0678 + SLOT)  ;Pointer to next retrieval location for serial buffer
+reserved5       :=      ($06F8 + SLOT)  ;Pointer to next retrieval location for serial buffer
+fpuenabled      :=      ($0778 + SLOT)  ;MSB is set if FPU is enabled in Control Panel
+reserved7       :=      ($07F8 + SLOT)  ;Not Used
+
 
 ;Address of xsetmou routine in slot 7
 xsetmou         :=      $C71C
@@ -88,9 +140,9 @@ boot:           lda #MODE_COPYBC        ;Copy bootcode to RAM
                 .byte SIGNATURE_AT_10
 
 
-                ;The byte at $Cn11 is not used
+                ;The byte at $Cn11 is not used. The value of stock firmware is $90
                 .assert .LOBYTE(*) = $11, error, "Code not at $Cn11"
-                .byte $00
+                .byte $90
                 
                 ;***********************************************
                 ;Duplicate entry point of xsetmou routine
@@ -100,31 +152,7 @@ boot:           lda #MODE_COPYBC        ;Copy bootcode to RAM
                 ;***********************************************                
                 .assert .LOBYTE(*) = $12, error, "Code not at $Cn12"
                 .byte .LOBYTE(to_xsetmou)
-to_xsetmou:     jmp xsetmou
 
-;---------------------------------------------------------------
-; ProDOS and Smartpoint Entry Point
-;
-;
-;ProDOS Block Device Driver Entry Point
-p8entry:        lda #MODE_PRODOS
-                skip2           ;skip lda instruction
-                        
-;Smartpoint Driver Entry Point
-spentry:        lda #MODE_SP
-;--------             
-                ;Common entry point of ProDOS and Smartport Driver
-                        
-                ;Save Stack Pointer to X
-                tsx                     
-                
-                ;Execute the command, A=mode, X=Stack Pointer
-                jsr slxeq
-                
-                ;setup carry flag
-                cmp #1  ;Carry =1 if a is not 0 (i.e. >=1)
-                rts                     
-                        
 ;--------------------------------------------
 ; Speed Test routine to measure the performance
 ; Read Block 0 to $2000 and time taken is printed
@@ -164,6 +192,40 @@ stcmd:          .byte PD_READ   ;read command
                 .word 0000      ;Block Number
 STCMDLEN        = (* - stcmd)    
 .endif                        
+
+;
+; Mouse Firmware compatibility
+;
+                .segment "SLOTROM_4B"
+                .org $C44B
+                ;jmp xsetmou instruction must be located at $C44B
+                .assert .LOBYTE(*) = $4B, error, "Code not at $Cn4B"
+to_xsetmou:     jmp xsetmou
+
+;---------------------------------------------------------------
+; ProDOS and Smartpoint Driver Entry Point
+;
+;
+                .segment "SLOTROM_4E"
+                .reloc
+;ProDOS Block Device Driver Entry Point
+p8entry:        lda #MODE_PRODOS
+                skip2           ;skip lda instruction
+                        
+;Smartpoint Driver Entry Point
+spentry:        lda #MODE_SP
+;--------             
+                ;Common entry point of ProDOS and Smartport Driver
+                        
+                ;Save Stack Pointer to X
+                tsx                     
+                
+                ;Execute the command, A=mode, X=Stack Pointer
+                jsr slxeq
+                
+                ;setup carry flag
+                cmp #1  ;Carry =1 if a is not 0 (i.e. >=1)
+                rts      
 
 ;
 ; Data Table for MegaFlash Device
