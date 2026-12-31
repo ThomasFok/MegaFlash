@@ -23,18 +23,18 @@ Core 0 services sockets, polls CYW43, then services sockets again. An OPEN or LI
 
 ## RAM disk
 
-`RAMDISK_SIZE` is 256 KiB. It was 400 KiB. The W5100 image is 32 KiB and the MACRAW transmit queue is 16 frames, and those share the same SRAM as the RAM disk and the lwIP heap.
+`RAMDISK_SIZE` is 320 KiB. It was 400 KiB. The W5100 image is 32 KiB and the MACRAW transmit queue is 16 frames, and those share the same SRAM as the RAM disk and the lwIP heap.
 
 ## Files
 
 | File | Role |
 |---|---|
-| `pico/w5100_regs.h` | Register offsets and socket commands. |
-| `pico/uthernet2.c` | Register file and `$C0C4`–`$C0C7` access. Bus core, SRAM. |
-| `pico/uthernet2_net.cpp` | lwIP sockets and MACRAW TX/RX. Core 0. |
-| `pico/u2_busram.h` | Puts the bus-core call tree in SRAM. |
-| `pico/u2_monitor.c` | UART trace. Stubs unless the build is Debug. |
-| `pico/u2_busaudit.c` | Bus-pipeline audit. Empty unless `-DU2_BUS_AUDIT=1`. |
+| `pico/u2/w5100_regs.h` | Register offsets and socket commands. |
+| `pico/u2/uthernet2.c` | Register file and `$C0C4`–`$C0C7` access. Bus core, SRAM. |
+| `pico/u2/uthernet2_net.cpp` | lwIP sockets and MACRAW TX/RX. Core 0. |
+| `pico/u2/u2_busram.h` | Puts the bus-core call tree in SRAM. |
+| `pico/u2/u2_monitor.c` | UART trace. Stubs unless the build is Debug. |
+| `pico/u2/u2_busaudit.c` | Bus-pipeline audit. Empty unless `-DU2_BUS_AUDIT=1`. |
 | `pico/busloop.c` | Decodes `$C0C4`–`$C0C7` and publishes that chunk as one word. |
 | `pico/main.c` | `U2_Init()`. Core 0 polls while idle, and waits to start NTP while the window was used in the last 60 seconds. |
 | `pico/udptask.cpp` | Wi-Fi connect and the retry delay keep servicing sockets. |
