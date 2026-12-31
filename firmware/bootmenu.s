@@ -30,7 +30,7 @@
                 ;imports
                 ;
                 ;From slotrom.s
-                .import toshowbootmenu
+                .import numbanks
 
                 ;From accel.s (IIC+ Only)
                 .ifdef IICP
@@ -86,14 +86,14 @@ LINE24  = $7D0
 ; To show Boot Menu when Ctrl-CA-Reset is pressed.
 ;
 ; The routine from $FAC8 to $FAD6 check the status of OA (Open Apple)
-; and CA (Closed Apple) key during reset.
+; and CA (Closed Apple or Option) key during reset.
 ; If only OA is pressed, it jumps to PWRUP ($FAA6) to cold start.
 ; If both keys are pressed, it jumps to BANGER ($C7C1) to do self-test.
 ; If none is pressed, it simply RTS.
 ;
-; Patch it so that when only CA is pressed, a Boot Menu is shown.
+; Patch it so that when only CA (Option) key is pressed, a Boot Menu is shown.
 ; When this condition is detected, MSB of screen hole address
-; toshowbootmenu is set and then jmp to PWRUP to continue 
+; numbanks is set and then jmp to PWRUP to continue 
 ; the boot process. The coldstartinit routine in megaflash.s 
 ; will display the boot menu.
                 
@@ -102,17 +102,20 @@ banger          := $C7C1
 
                 .segment "B0_FAC8"
                 .reloc
-bmentrypatch:   stz toshowbootmenu      ;Assume not display boot menu
+bmentrypatch:   ;Bit 7 of numbanks to signal coldstartinit whether to show boot menu
+                ;Refer to slotrom.s for details.
+                lda #$80                ;bit 7                
+                trb numbanks            ;reset bit 7
                 asl butn1               ;C-Flag = CA status
                 bit butn0               ;N-Flag = OA status
                 jmp bmentrypatch2       ;Continue there
                 
-                .segment "SLOTROM"
+                .segment "SLOTROM_4E"
                 .reloc
 bmentrypatch2:  bmi oa_on               ;Branch if OA is pressed
                 bcc to_rts              ;Branch if CA is not pressed
-                dec toshowbootmenu      ;Enable Boot Menu, by change it from 0 to $FF
-to_pwrup:       jmp pwrup               ;Then, goto pwrup
+                tsb numbanks            ;Enable Boot Menu, by setting bit 7. (A=$80)
+to_pwrup:       jmp pwrup               ;Then, goto pwrup (Ctrl-OA-Reset)
 to_rts:         rts                     ;Ctrl-Reset
 oa_on:          bcc to_pwrup            ;Branch if CA is not pressed
 to_banger:      jmp banger              ;Self-Test
