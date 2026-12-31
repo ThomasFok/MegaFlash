@@ -2,11 +2,13 @@
 ; Constants
 ;
 SPDRIVERVERSION   =       $0000              ;SmartPort Version, reported to host 
-FWVERSION         =       $06                ;Version of this Firmware, Stored at $C4FA
+FWVERSION         =       $07                ;Version of this Firmware, Stored at $C4FA
 .if DEBUG
-.define TITLESTR "MegaFlash Firmware D1.0.5"   ;Shown on boot menu screen, Debug Version
+;.define TITLESTR "MegaFlash Firmware D1.0.5"   ;Shown on boot menu screen, Debug Version
+.define TITLESTR "MegaFlash Firmware D1.0.6dev"   ;Shown on boot menu screen, Debug Version
 .else
-.define TITLESTR "MegaFlash Firmware V1.0.5"   ;Shown on boot menu screen
+;.define TITLESTR "MegaFlash Firmware V1.0.5"   ;Shown on boot menu screen
+.define TITLESTR "MegaFlash Firmware V1.0.6dev"   ;Shown on boot menu screen
 .endif
 ; $01 = Version 1.0    13-Jul-2025
 ; $02 = Version 1.0.1  08-Mar-2026

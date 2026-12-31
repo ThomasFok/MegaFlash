@@ -1,5 +1,6 @@
 #include "pico/stdlib.h"
 #include "pico/stdio/driver.h"
+#include "pico/stdio_usb.h"
 #include "hardware/timer.h"
 #include "usbserial.h"
 
